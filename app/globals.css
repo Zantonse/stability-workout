@@ -231,6 +231,45 @@ button:active:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
+.phase-head {
+  margin: 8px 0 14px;
+}
+
+.phase-head h2 {
+  margin: 8px 0 0;
+  font-size: clamp(1.8rem, 7vw, 2.4rem);
+  line-height: 0.95;
+}
+
+.load-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.unit-toggle {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.unit-toggle button {
+  min-height: 44px;
+  min-width: 48px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  font-weight: 600;
+}
+
+.unit-toggle button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #7c74ff, #635bff);
+  border-color: transparent;
+  color: white;
+}
+
 .routine {
   margin-bottom: 18px;
   overflow: hidden;
@@ -367,12 +406,21 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 16px;
+  padding: 10px 16px;
   border-radius: 18px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.03);
   text-align: left;
   font-weight: 600;
+}
+
+.set-toggle span:first-child {
+  min-width: 0;
+}
+
+.set-toggle span:last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .set-toggle[data-done="true"] {

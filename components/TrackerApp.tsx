@@ -5,6 +5,7 @@ import { fetchState, postState } from "@/lib/client";
 import type { AppState, Session } from "@/lib/types";
 import { CalendarView } from "./CalendarView";
 import { ProgressView } from "./ProgressView";
+import { PtLogView } from "./PtLogView";
 import { SettingsView } from "./SettingsView";
 import { TodayView } from "./TodayView";
 import { WorkoutRunner } from "./WorkoutRunner";
@@ -25,6 +26,7 @@ export function TrackerApp() {
   const [busy, setBusy] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [historyDate, setHistoryDate] = useState<string | null>(null);
+  const [ptOpen, setPtOpen] = useState(false);
 
   useEffect(() => {
     fetchState()
@@ -36,7 +38,7 @@ export function TrackerApp() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0 });
-  }, [tab, activeSessionId]);
+  }, [tab, activeSessionId, ptOpen]);
 
   const activeSession = useMemo(
     () => state?.sessions.find((session) => session.id === activeSessionId) ?? null,
@@ -89,7 +91,15 @@ export function TrackerApp() {
         ) : null}
         {error ? <p className="banner banner-error">{error}</p> : null}
 
-        {tab === "today" ? (
+        {ptOpen ? (
+          <PtLogView
+            state={state}
+            busy={busy}
+            onBack={() => setPtOpen(false)}
+            onSave={(body) => run("/api/pt", body)}
+          />
+        ) : null}
+        {!ptOpen && tab === "today" ? (
           <TodayView
             state={state}
             busy={busy}
@@ -98,9 +108,18 @@ export function TrackerApp() {
             onRest={() =>
               run("/api/rest-days", { date: state.today, notes: "Rest day" })
             }
+            onOpenPt={() => setPtOpen(true)}
+            onCheckHomework={(homeworkId, completed) =>
+              run("/api/pt", {
+                action: "check-homework",
+                id: homeworkId,
+                date: state.today,
+                completed,
+              })
+            }
           />
         ) : null}
-        {tab === "history" ? (
+        {!ptOpen && tab === "history" ? (
           <CalendarView
             state={state}
             selectedDate={historyDate}
@@ -114,10 +133,11 @@ export function TrackerApp() {
             onDeleteSession={(sessionId) =>
               run("/api/sessions", { action: "delete", sessionId })
             }
+            onOpenPt={() => setPtOpen(true)}
           />
         ) : null}
-        {tab === "progress" ? <ProgressView state={state} /> : null}
-        {tab === "settings" ? (
+        {!ptOpen && tab === "progress" ? <ProgressView state={state} /> : null}
+        {!ptOpen && tab === "settings" ? (
           <SettingsView
             state={state}
             busy={busy}
@@ -135,7 +155,10 @@ export function TrackerApp() {
               type="button"
               className="tab"
               aria-current={tab === item.id ? "page" : undefined}
-              onClick={() => setTab(item.id)}
+              onClick={() => {
+                setPtOpen(false);
+                setTab(item.id);
+              }}
             >
               {item.label}
             </button>

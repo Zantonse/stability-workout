@@ -1,5 +1,5 @@
 import { isDateString } from "./dates";
-import type { Cadence, ExerciseUnit, SafetyStatus } from "./types";
+import type { Cadence, ExerciseUnit, LoadUnit, SafetyStatus } from "./types";
 
 export function asString(value: unknown, max = 2000): string {
   if (typeof value !== "string") return "";
@@ -40,4 +40,20 @@ export function asScore(value: unknown): number | null {
   const n = typeof value === "number" ? value : Number(value);
   if (!Number.isInteger(n) || n < 1 || n > 5) return null;
   return n;
+}
+
+export function asLoadUnit(value: unknown): LoadUnit {
+  return value === "kg" ? "kg" : "lb";
+}
+
+export function asLoadValue(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.min(500, Math.round(n * 100) / 100);
+}
+
+export function asOptionalDate(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  return asDate(value);
 }

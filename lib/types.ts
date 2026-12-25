@@ -2,6 +2,8 @@ export type Cadence = "daily" | "weekly";
 export type ExerciseUnit = "reps" | "breaths" | "hold" | "habit";
 export type SafetyStatus = "pain_free" | "mild_tightness" | "tingling_or_pop";
 export type Side = "" | "left" | "right";
+export type LoadUnit = "lb" | "kg";
+export type RoutinePhase = 0 | 1 | 2;
 
 export type Profile = {
   displayName: string;
@@ -16,9 +18,13 @@ export type Exercise = {
   cue: string;
   sets: number;
   reps: number;
+  repMax: number | null;
   holdSeconds: number;
   unit: ExerciseUnit;
   perSide: boolean;
+  tracksLoad: boolean;
+  loadValue: number | null;
+  loadUnit: LoadUnit;
   sortOrder: number;
   archived: boolean;
 };
@@ -31,6 +37,7 @@ export type Routine = {
   cadence: Cadence;
   weeklyTarget: number;
   durationMin: number;
+  phase: RoutinePhase;
   sortOrder: number;
   archived: boolean;
   exercises: Exercise[];
@@ -47,6 +54,8 @@ export type SessionItem = {
   actualReps: number | null;
   holdSeconds: number;
   unit: ExerciseUnit;
+  loadValue: number | null;
+  loadUnit: LoadUnit | "";
   completed: boolean;
 };
 
@@ -77,6 +86,32 @@ export type Checkin = {
   notes: string;
 };
 
+export type PtVisit = {
+  id: string;
+  date: string;
+  provider: string;
+  focus: string;
+  notes: string;
+  nextVisitDate: string | null;
+};
+
+export type PtHomework = {
+  id: string;
+  name: string;
+  sets: number;
+  reps: number;
+  holdSeconds: number;
+  cue: string;
+  archived: boolean;
+  sortOrder: number;
+};
+
+export type PtHomeworkCheck = {
+  homeworkId: string;
+  date: string;
+  completed: boolean;
+};
+
 export type Viewer = {
   name: string;
   simulated: boolean;
@@ -90,10 +125,13 @@ export type AppState = {
   sessions: Session[];
   restDays: RestDay[];
   checkins: Checkin[];
+  ptVisits: PtVisit[];
+  ptHomework: PtHomework[];
+  ptHomeworkChecks: PtHomeworkCheck[];
 };
 
 export type BackupPayload = {
-  version: 1;
+  version: 1 | 2;
   exportedAt: string;
   profile: Profile;
   routines: Omit<Routine, "exercises">[];
@@ -103,4 +141,7 @@ export type BackupPayload = {
   exerciseNotes: { sessionId: string; exerciseId: string; notes: string }[];
   restDays: RestDay[];
   checkins: Checkin[];
+  ptVisits: PtVisit[];
+  ptHomework: PtHomework[];
+  ptHomeworkChecks: PtHomeworkCheck[];
 };

@@ -92,6 +92,8 @@ export function WorkoutRunner({
         holdSeconds: item.holdSeconds,
         completed: item.completed,
         targetReps: item.targetReps,
+        loadValue: item.loadValue,
+        loadUnit: item.loadUnit,
       })),
       exerciseNotes: nextExerciseNotes,
     });
@@ -108,7 +110,9 @@ export function WorkoutRunner({
   const hero =
     routine?.slug === "scapula-neck"
       ? "/images/scapula-wall.jpg"
-      : "/images/runner-studio.jpg";
+      : routine?.slug === "daily-apt"
+        ? "/images/apt-floor.jpg"
+        : "/images/runner-studio.jpg";
 
   return (
     <div className="runner">
@@ -237,6 +241,54 @@ export function WorkoutRunner({
                     >
                       +
                     </button>
+                    {exercise?.tracksLoad ? (
+                      <div className="load-row">
+                        <label style={{ color: "var(--muted)", fontSize: 14 }}>
+                          Load
+                          <input
+                            type="number"
+                            min={0}
+                            max={500}
+                            step={0.5}
+                            value={exerciseItems[0]?.loadValue ?? ""}
+                            onChange={(event) => {
+                              const raw = event.target.value;
+                              const loadValue = raw === "" ? null : Number(raw);
+                              const loadUnit = exerciseItems[0]?.loadUnit || exercise.loadUnit;
+                              const next = items.map((item) =>
+                                item.exerciseId === exerciseId
+                                  ? { ...item, loadValue, loadUnit }
+                                  : item,
+                              );
+                              setItems(next);
+                              void persist(next);
+                            }}
+                            className="field"
+                            style={{ width: 88, marginLeft: 8, marginTop: 0, padding: "10px 8px" }}
+                          />
+                        </label>
+                        <div className="unit-toggle" role="group" aria-label="Load unit">
+                          {(["lb", "kg"] as const).map((unit) => (
+                            <button
+                              key={unit}
+                              type="button"
+                              aria-pressed={(exerciseItems[0]?.loadUnit || exercise.loadUnit) === unit}
+                              onClick={() => {
+                                const next = items.map((item) =>
+                                  item.exerciseId === exerciseId
+                                    ? { ...item, loadUnit: unit }
+                                    : item,
+                                );
+                                setItems(next);
+                                void persist(next);
+                              }}
+                            >
+                              {unit}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
                     {exercise?.holdSeconds ? (
                       <label style={{ marginLeft: "auto", color: "var(--muted)", fontSize: 14 }}>
                         Hold

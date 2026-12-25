@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql, withTransaction } from "./db";
-import { DEFAULT_ROUTINES } from "./defaults";
+import { DEFAULT_ROUTINES, PHASE2_SLUG } from "./defaults";
 import type {
   AppState,
   BackupPayload,
@@ -8,9 +8,14 @@ import type {
   Checkin,
   Exercise,
   ExerciseUnit,
+  LoadUnit,
   Profile,
+  PtHomework,
+  PtHomeworkCheck,
+  PtVisit,
   RestDay,
   Routine,
+  RoutinePhase,
   SafetyStatus,
   Session,
   SessionItem,
@@ -34,6 +39,7 @@ type RoutineRow = {
   cadence: Cadence;
   weekly_target: number;
   duration_min: number;
+  phase: number;
   sort_order: number;
   archived: boolean;
 };
@@ -45,9 +51,13 @@ type ExerciseRow = {
   cue: string;
   sets: number;
   reps: number;
+  rep_max: number | null;
   hold_seconds: number;
   unit: ExerciseUnit;
   per_side: boolean;
+  tracks_load: boolean;
+  load_value: number | string | null;
+  load_unit: string;
   sort_order: number;
   archived: boolean;
 };
@@ -74,6 +84,8 @@ type ItemRow = {
   actual_reps: number | null;
   hold_seconds: number;
   unit: ExerciseUnit;
+  load_value: number | string | null;
+  load_unit: string;
   completed: boolean;
 };
 
@@ -93,10 +105,59 @@ type CheckinRow = {
   notes: string;
 };
 
+type VisitRow = {
+  id: string;
+  visit_date: string;
+  provider: string;
+  focus: string;
+  notes: string;
+  next_visit_date: string | null;
+};
+
+type HomeworkRow = {
+  id: string;
+  name: string;
+  sets: number;
+  reps: number;
+  hold_seconds: number;
+  cue: string;
+  archived: boolean;
+  sort_order: number;
+};
+
+type HomeworkCheckRow = {
+  homework_id: string;
+  check_date: string;
+  completed: boolean;
+};
+
+const ROUTINE_COLUMNS =
+  "id, slug, name, description, cadence, weekly_target, duration_min, phase, sort_order, archived";
+const EXERCISE_COLUMNS =
+  "id, routine_id, name, cue, sets, reps, rep_max, hold_seconds, unit, per_side, tracks_load, load_value, load_unit, sort_order, archived";
+const ITEM_COLUMNS =
+  "i.id, i.session_id, i.exercise_id, i.exercise_name, i.set_index, i.side, i.target_reps, i.actual_reps, i.hold_seconds, i.unit, i.load_value, i.load_unit, i.completed";
+
 function asIso(value: string | Date | null): string | null {
   if (value == null) return null;
   if (value instanceof Date) return value.toISOString();
   return String(value);
+}
+
+function asPhase(value: number): RoutinePhase {
+  if (value === 2) return 2;
+  if (value === 1) return 1;
+  return 0;
+}
+
+function asLoadUnit(value: string | null | undefined): LoadUnit {
+  return value === "kg" ? "kg" : "lb";
+}
+
+function asLoadNumber(value: number | string | null | undefined): number | null {
+  if (value == null || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
 }
 
 function mapExercise(row: ExerciseRow): Exercise {
@@ -107,9 +168,13 @@ function mapExercise(row: ExerciseRow): Exercise {
     cue: row.cue,
     sets: row.sets,
     reps: row.reps,
+    repMax: row.rep_max,
     holdSeconds: row.hold_seconds,
     unit: row.unit,
     perSide: row.per_side,
+    tracksLoad: Boolean(row.tracks_load),
+    loadValue: asLoadNumber(row.load_value),
+    loadUnit: asLoadUnit(row.load_unit),
     sortOrder: row.sort_order,
     archived: row.archived,
   };
@@ -127,6 +192,8 @@ function mapItem(row: ItemRow): SessionItem {
     actualReps: row.actual_reps,
     holdSeconds: row.hold_seconds,
     unit: row.unit,
+    loadValue: asLoadNumber(row.load_value),
+    loadUnit: row.load_unit === "kg" || row.load_unit === "lb" ? row.load_unit : "",
     completed: row.completed,
   };
 }
@@ -154,8 +221,8 @@ export async function ensureSeeded(ownerKey: string, today: string, displayName:
       const routineId = randomUUID();
       await query(
         `insert into routines
-          (id, owner_key, slug, name, description, cadence, weekly_target, duration_min, sort_order)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          (id, owner_key, slug, name, description, cadence, weekly_target, duration_min, phase, sort_order)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           routineId,
           ownerKey,
@@ -165,14 +232,15 @@ export async function ensureSeeded(ownerKey: string, today: string, displayName:
           routine.cadence,
           routine.weeklyTarget,
           routine.durationMin,
+          routine.phase,
           routineIndex,
         ],
       );
       for (const [exerciseIndex, exercise] of routine.exercises.entries()) {
         await query(
           `insert into exercises
-            (id, owner_key, routine_id, name, cue, sets, reps, hold_seconds, unit, per_side, sort_order)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+            (id, owner_key, routine_id, name, cue, sets, reps, rep_max, hold_seconds, unit, per_side, tracks_load, load_value, load_unit, sort_order)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
           [
             randomUUID(),
             ownerKey,
@@ -181,9 +249,13 @@ export async function ensureSeeded(ownerKey: string, today: string, displayName:
             exercise.cue,
             exercise.sets,
             exercise.reps,
+            exercise.repMax ?? null,
             exercise.holdSeconds,
             exercise.unit,
             exercise.perSide,
+            Boolean(exercise.tracksLoad),
+            null,
+            exercise.loadUnit ?? "lb",
             exerciseIndex,
           ],
         );
@@ -192,26 +264,123 @@ export async function ensureSeeded(ownerKey: string, today: string, displayName:
   });
 }
 
+export async function ensureCatalog(ownerKey: string) {
+  await sql(
+    `update routines set phase = 1
+     where owner_key = $1 and slug in ('daily-apt', 'scapula-neck') and phase <> 1`,
+    [ownerKey],
+  );
+  await sql(
+    `update routines set phase = 2
+     where owner_key = $1 and slug = $2 and phase <> 2`,
+    [ownerKey, PHASE2_SLUG],
+  );
+
+  const existing = await sql<{ id: string }>(
+    "select id from routines where owner_key = $1 and slug = $2",
+    [ownerKey, PHASE2_SLUG],
+  );
+  if (existing.length > 0) return;
+
+  const phase2 = DEFAULT_ROUTINES.find((routine) => routine.slug === PHASE2_SLUG);
+  if (!phase2) return;
+
+  const count = await sql<{ n: string | number }>(
+    "select count(*)::int as n from routines where owner_key = $1",
+    [ownerKey],
+  );
+
+  try {
+    await withTransaction(async (query) => {
+      const again = await query<{ id: string }>(
+        "select id from routines where owner_key = $1 and slug = $2",
+        [ownerKey, PHASE2_SLUG],
+      );
+      if (again.length > 0) return;
+      const routineId = randomUUID();
+      await query(
+        `insert into routines
+          (id, owner_key, slug, name, description, cadence, weekly_target, duration_min, phase, sort_order)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          routineId,
+          ownerKey,
+          phase2.slug,
+          phase2.name,
+          phase2.description,
+          phase2.cadence,
+          phase2.weeklyTarget,
+          phase2.durationMin,
+          phase2.phase,
+          Number(count[0]?.n ?? 0),
+        ],
+      );
+      for (const [exerciseIndex, exercise] of phase2.exercises.entries()) {
+        await query(
+          `insert into exercises
+            (id, owner_key, routine_id, name, cue, sets, reps, rep_max, hold_seconds, unit, per_side, tracks_load, load_value, load_unit, sort_order)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+          [
+            randomUUID(),
+            ownerKey,
+            routineId,
+            exercise.name,
+            exercise.cue,
+            exercise.sets,
+            exercise.reps,
+            exercise.repMax ?? null,
+            exercise.holdSeconds,
+            exercise.unit,
+            exercise.perSide,
+            Boolean(exercise.tracksLoad),
+            null,
+            exercise.loadUnit ?? "lb",
+            exerciseIndex,
+          ],
+        );
+      }
+    });
+  } catch (error) {
+    const raced = await sql<{ id: string }>(
+      "select id from routines where owner_key = $1 and slug = $2",
+      [ownerKey, PHASE2_SLUG],
+    );
+    if (raced.length === 0) throw error;
+  }
+}
+
 export async function loadState(
   ownerKey: string,
   today: string,
   viewer: Viewer,
 ): Promise<AppState> {
   await ensureSeeded(ownerKey, today, viewer.name);
+  await ensureCatalog(ownerKey);
 
-  const [profileRows, routineRows, exerciseRows, sessionRows, itemRows, noteRows, restRows, checkinRows] =
-    await Promise.all([
+  const [
+    profileRows,
+    routineRows,
+    exerciseRows,
+    sessionRows,
+    itemRows,
+    noteRows,
+    restRows,
+    checkinRows,
+    visitRows,
+    homeworkRows,
+    homeworkCheckRows,
+  ] = await Promise.all([
       sql<ProfileRow>(
         "select display_name, rest_seconds, block_start from profiles where owner_key = $1",
         [ownerKey],
       ),
       sql<RoutineRow>(
-        `select id, slug, name, description, cadence, weekly_target, duration_min, sort_order, archived
+        `select ${ROUTINE_COLUMNS}
          from routines where owner_key = $1 order by sort_order, name`,
         [ownerKey],
       ),
       sql<ExerciseRow>(
-        `select id, routine_id, name, cue, sets, reps, hold_seconds, unit, per_side, sort_order, archived
+        `select ${EXERCISE_COLUMNS}
          from exercises where owner_key = $1 order by sort_order, name`,
         [ownerKey],
       ),
@@ -221,8 +390,7 @@ export async function loadState(
         [ownerKey],
       ),
       sql<ItemRow>(
-        `select i.id, i.session_id, i.exercise_id, i.exercise_name, i.set_index, i.side,
-                i.target_reps, i.actual_reps, i.hold_seconds, i.unit, i.completed
+        `select ${ITEM_COLUMNS}
          from session_items i
          join sessions s on s.id = i.session_id
          where s.owner_key = $1
@@ -243,6 +411,21 @@ export async function loadState(
       sql<CheckinRow>(
         `select id, checkin_date, low_back, neck_nerve, apt_awareness, notes
          from checkins where owner_key = $1 order by checkin_date desc`,
+        [ownerKey],
+      ),
+      sql<VisitRow>(
+        `select id, visit_date, provider, focus, notes, next_visit_date
+         from pt_visits where owner_key = $1 order by visit_date desc, created_at desc`,
+        [ownerKey],
+      ),
+      sql<HomeworkRow>(
+        `select id, name, sets, reps, hold_seconds, cue, archived, sort_order
+         from pt_homework where owner_key = $1 order by sort_order, name`,
+        [ownerKey],
+      ),
+      sql<HomeworkCheckRow>(
+        `select homework_id, check_date, completed
+         from pt_homework_checks where owner_key = $1 order by check_date desc`,
         [ownerKey],
       ),
     ]);
@@ -269,6 +452,7 @@ export async function loadState(
     cadence: row.cadence,
     weeklyTarget: row.weekly_target,
     durationMin: row.duration_min,
+    phase: asPhase(Number(row.phase)),
     sortOrder: row.sort_order,
     archived: row.archived,
     exercises: exercisesByRoutine.get(row.id) ?? [],
@@ -315,7 +499,44 @@ export async function loadState(
     notes: row.notes,
   }));
 
-  return { viewer, today, profile, routines, sessions, restDays, checkins };
+  const ptVisits: PtVisit[] = visitRows.map((row) => ({
+    id: row.id,
+    date: row.visit_date,
+    provider: row.provider,
+    focus: row.focus,
+    notes: row.notes,
+    nextVisitDate: row.next_visit_date,
+  }));
+
+  const ptHomework: PtHomework[] = homeworkRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    sets: row.sets,
+    reps: row.reps,
+    holdSeconds: row.hold_seconds,
+    cue: row.cue,
+    archived: Boolean(row.archived),
+    sortOrder: row.sort_order,
+  }));
+
+  const ptHomeworkChecks: PtHomeworkCheck[] = homeworkCheckRows.map((row) => ({
+    homeworkId: row.homework_id,
+    date: row.check_date,
+    completed: Boolean(row.completed),
+  }));
+
+  return {
+    viewer,
+    today,
+    profile,
+    routines,
+    sessions,
+    restDays,
+    checkins,
+    ptVisits,
+    ptHomework,
+    ptHomeworkChecks,
+  };
 }
 
 function sidesFor(exercise: Exercise): Side[] {
@@ -333,8 +554,8 @@ async function insertSessionItems(
       for (const side of sidesFor(exercise)) {
         await query(
           `insert into session_items
-            (id, session_id, exercise_id, exercise_name, set_index, side, target_reps, actual_reps, hold_seconds, unit, completed)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, false)`,
+            (id, session_id, exercise_id, exercise_name, set_index, side, target_reps, actual_reps, hold_seconds, unit, load_value, load_unit, completed)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, false)`,
           [
             randomUUID(),
             sessionId,
@@ -346,6 +567,8 @@ async function insertSessionItems(
             exercise.reps,
             exercise.holdSeconds,
             exercise.unit,
+            exercise.tracksLoad ? exercise.loadValue : null,
+            exercise.tracksLoad ? exercise.loadUnit : "",
           ],
         );
       }
@@ -359,7 +582,7 @@ export async function startSession(
   date: string,
 ): Promise<string> {
   const routines = await sql<RoutineRow>(
-    "select id, slug, name, description, cadence, weekly_target, duration_min, sort_order, archived from routines where owner_key = $1 and id = $2",
+    `select ${ROUTINE_COLUMNS} from routines where owner_key = $1 and id = $2`,
     [ownerKey, routineId],
   );
   if (routines.length === 0) throw new Error("Routine not found");
@@ -371,7 +594,7 @@ export async function startSession(
   if (existing[0]) return existing[0].id;
 
   const exerciseRows = await sql<ExerciseRow>(
-    `select id, routine_id, name, cue, sets, reps, hold_seconds, unit, per_side, sort_order, archived
+    `select ${EXERCISE_COLUMNS}
      from exercises where owner_key = $1 and routine_id = $2 order by sort_order`,
     [ownerKey, routineId],
   );
@@ -405,6 +628,8 @@ export async function saveSession(
       holdSeconds: number;
       completed: boolean;
       targetReps: number;
+      loadValue: number | null;
+      loadUnit: LoadUnit | "";
     }[];
     exerciseNotes: Record<string, string>;
   },
@@ -424,13 +649,16 @@ export async function saveSession(
     for (const item of input.items) {
       await query(
         `update session_items
-         set actual_reps = $1, hold_seconds = $2, completed = $3, target_reps = $4
-         where id = $5 and session_id = $6`,
+         set actual_reps = $1, hold_seconds = $2, completed = $3, target_reps = $4,
+             load_value = $5, load_unit = $6
+         where id = $7 and session_id = $8`,
         [
           item.actualReps,
           item.holdSeconds,
           item.completed,
           item.targetReps,
+          item.loadValue,
+          item.loadUnit,
           item.id,
           input.sessionId,
         ],
@@ -603,8 +831,8 @@ export async function saveRoutine(
   const slug = `custom-${id.slice(0, 8)}`;
   await sql(
     `insert into routines
-      (id, owner_key, slug, name, description, cadence, weekly_target, duration_min, sort_order)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      (id, owner_key, slug, name, description, cadence, weekly_target, duration_min, phase, sort_order)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9)`,
     [
       id,
       ownerKey,
@@ -632,6 +860,10 @@ export async function saveExercise(
     holdSeconds: number;
     unit: ExerciseUnit;
     perSide: boolean;
+    tracksLoad: boolean;
+    loadValue: number | null;
+    loadUnit: LoadUnit;
+    repMax: number | null;
   },
 ) {
   const routine = await sql<{ id: string }>(
@@ -643,8 +875,9 @@ export async function saveExercise(
   if (input.id) {
     const updated = await sql<{ id: string }>(
       `update exercises
-       set name = $1, cue = $2, sets = $3, reps = $4, hold_seconds = $5, unit = $6, per_side = $7
-       where owner_key = $8 and id = $9 and routine_id = $10
+       set name = $1, cue = $2, sets = $3, reps = $4, hold_seconds = $5, unit = $6, per_side = $7,
+           tracks_load = $8, load_value = $9, load_unit = $10, rep_max = $11
+       where owner_key = $12 and id = $13 and routine_id = $14
        returning id`,
       [
         input.name,
@@ -654,6 +887,10 @@ export async function saveExercise(
         input.holdSeconds,
         input.unit,
         input.perSide,
+        input.tracksLoad,
+        input.loadValue,
+        input.loadUnit,
+        input.repMax,
         ownerKey,
         input.id,
         input.routineId,
@@ -671,8 +908,8 @@ export async function saveExercise(
   const id = randomUUID();
   await sql(
     `insert into exercises
-      (id, owner_key, routine_id, name, cue, sets, reps, hold_seconds, unit, per_side, sort_order)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      (id, owner_key, routine_id, name, cue, sets, reps, rep_max, hold_seconds, unit, per_side, tracks_load, load_value, load_unit, sort_order)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
     [
       id,
       ownerKey,
@@ -681,9 +918,13 @@ export async function saveExercise(
       input.cue,
       input.sets,
       input.reps,
+      input.repMax,
       input.holdSeconds,
       input.unit,
       input.perSide,
+      input.tracksLoad,
+      input.loadValue,
+      input.loadUnit,
       Number(count[0]?.n ?? 0),
     ],
   );
@@ -701,7 +942,7 @@ export async function archiveExercise(ownerKey: string, exerciseId: string) {
 export async function exportBackup(ownerKey: string, today: string, viewer: Viewer) {
   const state = await loadState(ownerKey, today, viewer);
   const payload: BackupPayload = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     profile: state.profile,
     routines: state.routines.map((routine) => {
@@ -726,6 +967,9 @@ export async function exportBackup(ownerKey: string, today: string, viewer: View
     ),
     restDays: state.restDays,
     checkins: state.checkins,
+    ptVisits: state.ptVisits,
+    ptHomework: state.ptHomework,
+    ptHomeworkChecks: state.ptHomeworkChecks,
   };
   return payload;
 }
@@ -737,7 +981,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 export async function importBackup(ownerKey: string, raw: unknown) {
   const data = asRecord(raw);
-  if (data.version !== 1) throw new Error("Unsupported backup version");
+  if (data.version !== 1 && data.version !== 2) throw new Error("Unsupported backup version");
   const profile = asRecord(data.profile);
   const routines = Array.isArray(data.routines) ? data.routines : [];
   const exercises = Array.isArray(data.exercises) ? data.exercises : [];
@@ -746,8 +990,17 @@ export async function importBackup(ownerKey: string, raw: unknown) {
   const exerciseNotes = Array.isArray(data.exerciseNotes) ? data.exerciseNotes : [];
   const restDays = Array.isArray(data.restDays) ? data.restDays : [];
   const checkins = Array.isArray(data.checkins) ? data.checkins : [];
+  const ptVisits = Array.isArray(data.ptVisits) ? data.ptVisits : [];
+  const ptHomework = Array.isArray(data.ptHomework) ? data.ptHomework : [];
+  const ptHomeworkChecks = Array.isArray(data.ptHomeworkChecks) ? data.ptHomeworkChecks : [];
 
-  if (routines.length > 30 || exercises.length > 200 || sessions.length > 2000) {
+  if (
+    routines.length > 30 ||
+    exercises.length > 200 ||
+    sessions.length > 2000 ||
+    ptVisits.length > 500 ||
+    ptHomework.length > 80
+  ) {
     throw new Error("Backup is too large");
   }
 
@@ -765,6 +1018,9 @@ export async function importBackup(ownerKey: string, raw: unknown) {
     await query("delete from routines where owner_key = $1", [ownerKey]);
     await query("delete from rest_days where owner_key = $1", [ownerKey]);
     await query("delete from checkins where owner_key = $1", [ownerKey]);
+    await query("delete from pt_homework_checks where owner_key = $1", [ownerKey]);
+    await query("delete from pt_homework where owner_key = $1", [ownerKey]);
+    await query("delete from pt_visits where owner_key = $1", [ownerKey]);
 
     await query(
       `insert into profiles (owner_key, display_name, rest_seconds, block_start)
@@ -788,8 +1044,8 @@ export async function importBackup(ownerKey: string, raw: unknown) {
       routineIds.add(id);
       await query(
         `insert into routines
-          (id, owner_key, slug, name, description, cadence, weekly_target, duration_min, sort_order, archived)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          (id, owner_key, slug, name, description, cadence, weekly_target, duration_min, phase, sort_order, archived)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [
           id,
           ownerKey,
@@ -799,6 +1055,7 @@ export async function importBackup(ownerKey: string, raw: unknown) {
           routine.cadence === "weekly" ? "weekly" : "daily",
           Number(routine.weeklyTarget ?? 1),
           Number(routine.durationMin ?? 10),
+          Number(routine.phase ?? 0),
           Number(routine.sortOrder ?? 0),
           Boolean(routine.archived),
         ],
@@ -814,8 +1071,8 @@ export async function importBackup(ownerKey: string, raw: unknown) {
       exerciseIds.add(id);
       await query(
         `insert into exercises
-          (id, owner_key, routine_id, name, cue, sets, reps, hold_seconds, unit, per_side, sort_order, archived)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          (id, owner_key, routine_id, name, cue, sets, reps, rep_max, hold_seconds, unit, per_side, tracks_load, load_value, load_unit, sort_order, archived)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
         [
           id,
           ownerKey,
@@ -824,9 +1081,15 @@ export async function importBackup(ownerKey: string, raw: unknown) {
           String(exercise.cue ?? ""),
           Number(exercise.sets ?? 2),
           Number(exercise.reps ?? 8),
+          exercise.repMax == null ? null : Number(exercise.repMax),
           Number(exercise.holdSeconds ?? 0),
           String(exercise.unit ?? "reps"),
           Boolean(exercise.perSide),
+          Boolean(exercise.tracksLoad),
+          exercise.loadValue == null || exercise.loadValue === ""
+            ? null
+            : Number(exercise.loadValue),
+          exercise.loadUnit === "kg" ? "kg" : "lb",
           Number(exercise.sortOrder ?? 0),
           Boolean(exercise.archived),
         ],
@@ -864,8 +1127,8 @@ export async function importBackup(ownerKey: string, raw: unknown) {
       if (!importedSessions.has(sessionId)) continue;
       await query(
         `insert into session_items
-          (id, session_id, exercise_id, exercise_name, set_index, side, target_reps, actual_reps, hold_seconds, unit, completed)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+          (id, session_id, exercise_id, exercise_name, set_index, side, target_reps, actual_reps, hold_seconds, unit, load_value, load_unit, completed)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         [
           String(row.id ?? randomUUID()),
           sessionId,
@@ -877,6 +1140,8 @@ export async function importBackup(ownerKey: string, raw: unknown) {
           row.actualReps == null ? null : Number(row.actualReps),
           Number(row.holdSeconds ?? 0),
           String(row.unit ?? "reps"),
+          row.loadValue == null || row.loadValue === "" ? null : Number(row.loadValue),
+          row.loadUnit === "kg" || row.loadUnit === "lb" ? String(row.loadUnit) : "",
           Boolean(row.completed),
         ],
       );
@@ -917,5 +1182,192 @@ export async function importBackup(ownerKey: string, raw: unknown) {
         ],
       );
     }
+
+    const homeworkIds = new Set<string>();
+    for (const item of ptHomework) {
+      const row = asRecord(item);
+      const id = String(row.id ?? randomUUID());
+      homeworkIds.add(id);
+      await query(
+        `insert into pt_homework
+          (id, owner_key, name, sets, reps, hold_seconds, cue, archived, sort_order)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          id,
+          ownerKey,
+          String(row.name ?? "Homework"),
+          Number(row.sets ?? 2),
+          Number(row.reps ?? 8),
+          Number(row.holdSeconds ?? 0),
+          String(row.cue ?? ""),
+          Boolean(row.archived),
+          Number(row.sortOrder ?? 0),
+        ],
+      );
+    }
+
+    for (const item of ptVisits) {
+      const row = asRecord(item);
+      await query(
+        `insert into pt_visits
+          (id, owner_key, visit_date, provider, focus, notes, next_visit_date)
+         values ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          String(row.id ?? randomUUID()),
+          ownerKey,
+          String(row.date ?? ""),
+          String(row.provider ?? ""),
+          String(row.focus ?? ""),
+          String(row.notes ?? ""),
+          row.nextVisitDate ? String(row.nextVisitDate) : null,
+        ],
+      );
+    }
+
+    for (const item of ptHomeworkChecks) {
+      const row = asRecord(item);
+      const homeworkId = String(row.homeworkId ?? "");
+      if (!homeworkIds.has(homeworkId)) continue;
+      await query(
+        `insert into pt_homework_checks (owner_key, homework_id, check_date, completed)
+         values ($1, $2, $3, $4)`,
+        [ownerKey, homeworkId, String(row.date ?? ""), Boolean(row.completed)],
+      );
+    }
   });
+}
+
+export async function savePtVisit(
+  ownerKey: string,
+  input: {
+    id?: string;
+    date: string;
+    provider: string;
+    focus: string;
+    notes: string;
+    nextVisitDate: string | null;
+  },
+) {
+  if (input.id) {
+    const updated = await sql<{ id: string }>(
+      `update pt_visits
+       set visit_date = $1, provider = $2, focus = $3, notes = $4, next_visit_date = $5
+       where owner_key = $6 and id = $7
+       returning id`,
+      [
+        input.date,
+        input.provider,
+        input.focus,
+        input.notes,
+        input.nextVisitDate,
+        ownerKey,
+        input.id,
+      ],
+    );
+    if (updated.length === 0) throw new Error("PT visit not found");
+    return input.id;
+  }
+
+  const count = await sql<{ n: string | number }>(
+    "select count(*)::int as n from pt_visits where owner_key = $1",
+    [ownerKey],
+  );
+  if (Number(count[0]?.n ?? 0) >= 500) throw new Error("Too many PT visits");
+  const id = randomUUID();
+  await sql(
+    `insert into pt_visits (id, owner_key, visit_date, provider, focus, notes, next_visit_date)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      id,
+      ownerKey,
+      input.date,
+      input.provider,
+      input.focus,
+      input.notes,
+      input.nextVisitDate,
+    ],
+  );
+  return id;
+}
+
+export async function deletePtVisit(ownerKey: string, id: string) {
+  const deleted = await sql<{ id: string }>(
+    "delete from pt_visits where owner_key = $1 and id = $2 returning id",
+    [ownerKey, id],
+  );
+  if (deleted.length === 0) throw new Error("PT visit not found");
+}
+
+export async function savePtHomework(
+  ownerKey: string,
+  input: {
+    id?: string;
+    name: string;
+    sets: number;
+    reps: number;
+    holdSeconds: number;
+    cue: string;
+  },
+) {
+  if (input.id) {
+    const updated = await sql<{ id: string }>(
+      `update pt_homework
+       set name = $1, sets = $2, reps = $3, hold_seconds = $4, cue = $5
+       where owner_key = $6 and id = $7 and archived = false
+       returning id`,
+      [input.name, input.sets, input.reps, input.holdSeconds, input.cue, ownerKey, input.id],
+    );
+    if (updated.length === 0) throw new Error("Homework not found");
+    return input.id;
+  }
+
+  const count = await sql<{ n: string | number }>(
+    "select count(*)::int as n from pt_homework where owner_key = $1 and archived = false",
+    [ownerKey],
+  );
+  if (Number(count[0]?.n ?? 0) >= 40) throw new Error("Too many homework drills");
+  const id = randomUUID();
+  await sql(
+    `insert into pt_homework (id, owner_key, name, sets, reps, hold_seconds, cue, sort_order)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      id,
+      ownerKey,
+      input.name,
+      input.sets,
+      input.reps,
+      input.holdSeconds,
+      input.cue,
+      Number(count[0]?.n ?? 0),
+    ],
+  );
+  return id;
+}
+
+export async function archivePtHomework(ownerKey: string, id: string) {
+  const updated = await sql<{ id: string }>(
+    "update pt_homework set archived = true where owner_key = $1 and id = $2 returning id",
+    [ownerKey, id],
+  );
+  if (updated.length === 0) throw new Error("Homework not found");
+}
+
+export async function setPtHomeworkCheck(
+  ownerKey: string,
+  homeworkId: string,
+  date: string,
+  completed: boolean,
+) {
+  const owned = await sql<{ id: string }>(
+    "select id from pt_homework where owner_key = $1 and id = $2 and archived = false",
+    [ownerKey, homeworkId],
+  );
+  if (owned.length === 0) throw new Error("Homework not found");
+  await sql(
+    `insert into pt_homework_checks (owner_key, homework_id, check_date, completed)
+     values ($1, $2, $3, $4)
+     on conflict (owner_key, homework_id, check_date)
+     do update set completed = excluded.completed`,
+    [ownerKey, homeworkId, date, completed],
+  );
 }

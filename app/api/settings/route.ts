@@ -8,7 +8,15 @@ import {
   saveRoutine,
   updateSettings,
 } from "@/lib/store";
-import { asBool, asCadence, asInt, asString, asUnit } from "@/lib/validate";
+import {
+  asBool,
+  asCadence,
+  asInt,
+  asLoadUnit,
+  asLoadValue,
+  asString,
+  asUnit,
+} from "@/lib/validate";
 
 export async function POST(request: Request) {
   const owner = await requireOwner(request);
@@ -55,6 +63,13 @@ export async function POST(request: Request) {
         holdSeconds: asInt(body.holdSeconds, 0, 60, 0),
         unit: asUnit(body.unit),
         perSide: asBool(body.perSide),
+        tracksLoad: asBool(body.tracksLoad),
+        loadValue: asLoadValue(body.loadValue),
+        loadUnit: asLoadUnit(body.loadUnit),
+        repMax:
+          body.repMax == null || body.repMax === ""
+            ? null
+            : asInt(body.repMax, 1, 50, 8),
       });
     } else if (action === "archive-exercise") {
       const id = asString(body.id, 80);

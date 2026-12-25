@@ -140,6 +140,43 @@ export function latestCheckin(checkins: Checkin[], date: string) {
   return checkins.find((checkin) => checkin.date === date);
 }
 
+export function prescriptionLabel(exercise: {
+  sets: number;
+  reps: number;
+  repMax: number | null;
+  unit: string;
+  perSide: boolean;
+}) {
+  if (exercise.unit === "habit") return "habit";
+  const reps =
+    exercise.repMax && exercise.repMax !== exercise.reps
+      ? `${exercise.reps}–${exercise.repMax}`
+      : String(exercise.reps);
+  return `${exercise.sets} × ${reps}${exercise.perSide ? "/side" : ""}`;
+}
+
+export function homeworkDone(
+  checks: { homeworkId: string; date: string; completed: boolean }[],
+  homeworkId: string,
+  date: string,
+) {
+  return checks.some(
+    (check) => check.homeworkId === homeworkId && check.date === date && check.completed,
+  );
+}
+
+export function nextPtVisit(
+  visits: { nextVisitDate: string | null }[],
+  today: string,
+) {
+  return (
+    visits
+      .map((visit) => visit.nextVisitDate)
+      .filter((date): date is string => Boolean(date && date >= today))
+      .sort()[0] ?? null
+  );
+}
+
 export function unitLabel(unit: string, perSide: boolean) {
   const base =
     unit === "breaths"

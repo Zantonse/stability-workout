@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { downloadBackup, postState } from "@/lib/client";
-import type { AppState, Exercise, ExerciseUnit, Routine } from "@/lib/types";
+import type { AppState, Exercise, ExerciseUnit, LoadUnit, Routine } from "@/lib/types";
 
 type Props = {
   state: AppState;
@@ -261,6 +261,34 @@ function ExerciseEditor({
           onChange={(holdSeconds) => setDraft({ ...draft, holdSeconds })}
         />
       </div>
+      <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, fontSize: 14 }}>
+        <input
+          type="checkbox"
+          checked={draft.tracksLoad}
+          onChange={(event) => setDraft({ ...draft, tracksLoad: event.target.checked })}
+        />
+        Track load
+      </label>
+      {draft.tracksLoad ? (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, marginTop: 8, alignItems: "end" }}>
+          <NumberField
+            label="Load"
+            value={draft.loadValue ?? 0}
+            onChange={(loadValue) => setDraft({ ...draft, loadValue })}
+          />
+          <select
+            value={draft.loadUnit}
+            onChange={(event) =>
+              setDraft({ ...draft, loadUnit: event.target.value as LoadUnit })
+            }
+            className="select"
+            style={{ width: 88, marginTop: 0 }}
+          >
+            <option value="lb">lb</option>
+            <option value="kg">kg</option>
+          </select>
+        </div>
+      ) : null}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
         <button
           type="button"
@@ -278,6 +306,10 @@ function ExerciseEditor({
               holdSeconds: draft.holdSeconds,
               unit: draft.unit,
               perSide: draft.perSide,
+              tracksLoad: draft.tracksLoad,
+              loadValue: draft.tracksLoad ? draft.loadValue : null,
+              loadUnit: draft.loadUnit,
+              repMax: draft.repMax,
             })
           }
         >
@@ -358,6 +390,10 @@ function NewExercise({
             holdSeconds: 0,
             unit,
             perSide: false,
+            tracksLoad: false,
+            loadValue: null,
+            loadUnit: "lb",
+            repMax: null,
           }).then(() => {
             setName("");
             setCue("");

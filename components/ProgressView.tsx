@@ -12,6 +12,16 @@ export function ProgressView({ state }: { state: AppState }) {
   const streak = aptStreak(state, apt?.id);
   const weekly = weeklyCompletion(state, routines);
   const block = blockProgress(state, routines);
+  const strength = routines.find((routine) => routine.slug === "structural-strength");
+  const strengthDone = strength
+    ? state.sessions.filter(
+        (session) =>
+          session.completed &&
+          session.routineId === strength.id &&
+          session.date >= weekly.weekStart &&
+          session.date <= state.today,
+      ).length
+    : 0;
   const exercises = routines.flatMap((routine) =>
     routine.exercises
       .filter((exercise) => !exercise.archived)
@@ -87,6 +97,9 @@ export function ProgressView({ state }: { state: AppState }) {
             </strong>
           </div>
         </div>
+        <p className="lede tabular">
+          Phase 2 this week · {strengthDone}/{strength?.weeklyTarget ?? 3}
+        </p>
         <div style={{ display: "grid", gap: 8 }}>
           {block.weeks.map((week) => (
             <div

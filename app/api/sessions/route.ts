@@ -8,7 +8,7 @@ import {
   saveSession,
   startSession,
 } from "@/lib/store";
-import { asBool, asDate, asInt, asSafety, asString } from "@/lib/validate";
+import { asBool, asDate, asInt, asLoadValue, asSafety, asString } from "@/lib/validate";
 
 export async function POST(request: Request) {
   const owner = await requireOwner(request);
@@ -51,6 +51,9 @@ export async function POST(request: Request) {
             holdSeconds: asInt(row.holdSeconds, 0, 120, 0),
             completed: asBool(row.completed),
             targetReps: asInt(row.targetReps, 0, 200, 0),
+            loadValue: asLoadValue(row.loadValue),
+            loadUnit:
+              row.loadUnit === "kg" || row.loadUnit === "lb" ? row.loadUnit : "",
           };
         }),
         exerciseNotes,

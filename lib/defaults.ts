@@ -1,13 +1,16 @@
-import type { Cadence, ExerciseUnit } from "./types";
+import type { Cadence, ExerciseUnit, LoadUnit, RoutinePhase } from "./types";
 
 export type DefaultExercise = {
   name: string;
   cue: string;
   sets: number;
   reps: number;
+  repMax?: number;
   holdSeconds: number;
   unit: ExerciseUnit;
   perSide: boolean;
+  tracksLoad?: boolean;
+  loadUnit?: LoadUnit;
 };
 
 export type DefaultRoutine = {
@@ -17,8 +20,11 @@ export type DefaultRoutine = {
   cadence: Cadence;
   weeklyTarget: number;
   durationMin: number;
+  phase: RoutinePhase;
   exercises: DefaultExercise[];
 };
+
+export const PHASE2_SLUG = "structural-strength";
 
 export const DEFAULT_ROUTINES: DefaultRoutine[] = [
   {
@@ -29,6 +35,7 @@ export const DEFAULT_ROUTINES: DefaultRoutine[] = [
     cadence: "daily",
     weeklyTarget: 7,
     durationMin: 10,
+    phase: 1,
     exercises: [
       {
         name: "90/90 Hamstring Tilt Breathing",
@@ -76,6 +83,7 @@ export const DEFAULT_ROUTINES: DefaultRoutine[] = [
     cadence: "weekly",
     weeklyTarget: 3,
     durationMin: 12,
+    phase: 1,
     exercises: [
       {
         name: "Gentle Supine Chin Nods",
@@ -103,6 +111,70 @@ export const DEFAULT_ROUTINES: DefaultRoutine[] = [
         holdSeconds: 0,
         unit: "reps",
         perSide: false,
+      },
+    ],
+  },
+  {
+    slug: PHASE2_SLUG,
+    name: "Structural Strength",
+    description:
+      "2–3 times a week. Progressive loading in neutral alignment once Phase 1 feels solid. Soft joints, no end-range lockouts.",
+    cadence: "weekly",
+    weeklyTarget: 3,
+    durationMin: 28,
+    phase: 2,
+    exercises: [
+      {
+        name: "Soft-Knee Romanian Deadlift",
+        cue: "Unlock knees ~5% (never lock back), hinge hips straight back keeping pelvis level and low back neutral.",
+        sets: 3,
+        reps: 8,
+        repMax: 10,
+        holdSeconds: 0,
+        unit: "reps",
+        perSide: false,
+        tracksLoad: true,
+      },
+      {
+        name: "Supported Mid-Range Split Squat",
+        cue: "Lightly hold a bench or doorframe for stability, stay in a smooth mid-range so your hip never pops or clicks.",
+        sets: 3,
+        reps: 8,
+        holdSeconds: 0,
+        unit: "reps",
+        perSide: true,
+        tracksLoad: true,
+      },
+      {
+        name: "Pallof Press (Anti-Rotation Core)",
+        cue: "Soft knees, tailbone gently tucked, press band straight out without letting your torso twist or low back arch.",
+        sets: 3,
+        reps: 10,
+        holdSeconds: 2,
+        unit: "reps",
+        perSide: true,
+        tracksLoad: true,
+      },
+      {
+        name: "Controlled Dumbbell or Band Row",
+        cue: "Pull elbows toward hips with a 1-sec pause; keep upper traps relaxed and neck long (zero shrugging or forward head).",
+        sets: 3,
+        reps: 10,
+        repMax: 12,
+        holdSeconds: 1,
+        unit: "reps",
+        perSide: false,
+        tracksLoad: true,
+      },
+      {
+        name: "Long-Lever Glute Bridge (or Hamstring Walkout)",
+        cue: "Start in a posterior-tilt bridge with heels further out than normal; lift only to a straight line so hamstrings and glutes do the work.",
+        sets: 3,
+        reps: 8,
+        holdSeconds: 0,
+        unit: "reps",
+        perSide: false,
+        tracksLoad: true,
       },
     ],
   },

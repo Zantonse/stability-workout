@@ -14,6 +14,7 @@ type Props = {
   onClearRest: (date: string) => Promise<unknown>;
   onOpenSession: (session: Session) => void;
   onDeleteSession: (sessionId: string) => Promise<unknown>;
+  onOpenPt: () => void;
 };
 
 export function CalendarView({
@@ -25,6 +26,7 @@ export function CalendarView({
   onClearRest,
   onOpenSession,
   onDeleteSession,
+  onOpenPt,
 }: Props) {
   const initial = selectedDate ?? state.today;
   const [year, setYear] = useState(Number(initial.slice(0, 4)));
@@ -110,6 +112,8 @@ export function CalendarView({
                 <span style={{ display: "flex", justifyContent: "center", gap: 3, marginTop: 4 }}>
                   {marks.apt ? <Dot color={selectedDay ? "#fff" : "#3ee0d0"} /> : null}
                   {marks.scapula ? <Dot color={selectedDay ? "#ffd2cd" : "#ff7a6e"} /> : null}
+                  {marks.strength ? <Dot color={selectedDay ? "#d9d4ff" : "#7c74ff"} /> : null}
+                  {marks.pt ? <Dot color={selectedDay ? "#fff" : "#f5f7fb"} /> : null}
                   {marks.rest ? <Dot color={selectedDay ? "#d9d4ff" : "#9aa6bd"} /> : null}
                 </span>
               </button>
@@ -119,8 +123,13 @@ export function CalendarView({
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 14, fontSize: 12, color: "var(--muted)" }}>
           <Legend color="#3ee0d0" label="APT" />
           <Legend color="#ff7a6e" label="Scapula" />
+          <Legend color="#7c74ff" label="Strength" />
+          <Legend color="#f5f7fb" label="PT" />
           <Legend color="#9aa6bd" label="Rest" />
         </div>
+        <button type="button" className="btn-ghost" style={{ marginTop: 14 }} onClick={onOpenPt}>
+          Open PT Log
+        </button>
       </section>
 
       <DayDetail
@@ -159,6 +168,7 @@ function DayDetail({
   const sessions = state.sessions.filter((session) => session.date === date);
   const rest = state.restDays.find((day) => day.date === date);
   const checkin = state.checkins.find((item) => item.date === date);
+  const visits = state.ptVisits.filter((visit) => visit.date === date);
 
   return (
     <section className="glass" style={{ padding: 18, marginTop: 16 }}>
@@ -234,6 +244,12 @@ function DayDetail({
               {checkin.aptAwareness}/5
             </p>
           ) : null}
+          {visits.map((visit) => (
+            <p key={visit.id} className="lede">
+              PT · {visit.provider}
+              {visit.focus ? ` · ${visit.focus}` : ""}
+            </p>
+          ))}
           <div style={{ marginTop: 14 }}>
             {rest ? (
               <button type="button" className="btn-ghost" onClick={() => void onClearRest(date)}>
@@ -254,6 +270,7 @@ function DayDetail({
 function dayMarks(state: AppState, date: string) {
   const apt = state.routines.find((routine) => routine.slug === "daily-apt");
   const scapula = state.routines.find((routine) => routine.slug === "scapula-neck");
+  const strength = state.routines.find((routine) => routine.slug === "structural-strength");
   return {
     apt: state.sessions.some(
       (session) =>
@@ -265,6 +282,13 @@ function dayMarks(state: AppState, date: string) {
         session.completed &&
         session.routineId === scapula?.id,
     ),
+    strength: state.sessions.some(
+      (session) =>
+        session.date === date &&
+        session.completed &&
+        session.routineId === strength?.id,
+    ),
+    pt: state.ptVisits.some((visit) => visit.date === date),
     rest: state.restDays.some((day) => day.date === date),
   };
 }

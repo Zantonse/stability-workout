@@ -2,10 +2,13 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { formatLongDate } from "@/lib/dates";
+import { formatLongDate, formatShortDate } from "@/lib/dates";
 import {
   aptStreak,
+  homeworkDone,
   latestCheckin,
+  nextPtVisit,
+  prescriptionLabel,
   scapulaRecommendation,
   sessionOnDate,
   weeklyCompletion,
@@ -18,6 +21,8 @@ type Props = {
   onStart: (routineId: string, date: string) => Promise<void>;
   onCheckin: (payload: Record<string, unknown>) => Promise<unknown>;
   onRest: () => Promise<unknown>;
+  onOpenPt: () => void;
+  onCheckHomework: (homeworkId: string, completed: boolean) => Promise<unknown>;
 };
 
 function routineImage(slug: string) {
@@ -26,13 +31,26 @@ function routineImage(slug: string) {
   return "/images/runner-studio.jpg";
 }
 
-export function TodayView({ state, busy, onStart, onCheckin, onRest }: Props) {
+export function TodayView({
+  state,
+  busy,
+  onStart,
+  onCheckin,
+  onRest,
+  onOpenPt,
+  onCheckHomework,
+}: Props) {
   const routines = state.routines.filter((routine) => !routine.archived);
+  const phase1 = routines.filter((routine) => routine.phase === 1);
+  const phase2 = routines.filter((routine) => routine.phase === 2);
+  const custom = routines.filter((routine) => routine.phase === 0);
   const apt = routines.find((routine) => routine.slug === "daily-apt") ?? routines[0];
   const weekly = weeklyCompletion(state, routines);
   const streak = aptStreak(state, apt?.id);
   const restToday = state.restDays.some((day) => day.date === state.today);
   const checkin = latestCheckin(state.checkins, state.today);
+  const homework = state.ptHomework.filter((item) => !item.archived);
+  const upcomingVisit = nextPtVisit(state.ptVisits, state.today);
 
   return (
     <div>
@@ -68,7 +86,12 @@ export function TodayView({ state, busy, onStart, onCheckin, onRest }: Props) {
         </div>
       </section>
 
-      {routines.map((routine) => (
+      <PhaseHeading
+        kicker="Phase 1"
+        title="Foundation & Activation"
+        note="Daily APT and scapula work come first. Stay here for 2–3 weeks before loading Phase 2."
+      />
+      {phase1.map((routine) => (
         <RoutineCard
           key={routine.id}
           routine={routine}
@@ -77,6 +100,76 @@ export function TodayView({ state, busy, onStart, onCheckin, onRest }: Props) {
           onStart={onStart}
         />
       ))}
+
+      <PhaseHeading
+        kicker="Phase 2"
+        title="Structural Strength"
+        note="Preview or start anytime. Phase 1 comes first for 2–3 weeks."
+      />
+      {phase2.map((routine) => (
+        <RoutineCard
+          key={routine.id}
+          routine={routine}
+          state={state}
+          busy={busy}
+          onStart={onStart}
+        />
+      ))}
+
+      {custom.length > 0 ? (
+        <>
+          <PhaseHeading kicker="Custom" title="Your routines" />
+          {custom.map((routine) => (
+            <RoutineCard
+              key={routine.id}
+              routine={routine}
+              state={state}
+              busy={busy}
+              onStart={onStart}
+            />
+          ))}
+        </>
+      ) : null}
+
+      <section className="glass" style={{ padding: 18, marginBottom: 18 }}>
+        <p className="kicker">Clinic</p>
+        <h2 className="display" style={{ margin: "8px 0 0", fontSize: "2rem" }}>
+          PT Log
+        </h2>
+        <p className="lede">
+          {upcomingVisit
+            ? `Next visit · ${formatShortDate(upcomingVisit)}`
+            : "Log visits and keep therapist homework beside today’s training."}
+        </p>
+        {homework.length > 0 ? (
+          <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
+            {homework.map((item) => {
+              const done = homeworkDone(state.ptHomeworkChecks, item.id, state.today);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={busy}
+                  className="set-toggle"
+                  data-done={done ? "true" : "false"}
+                  onClick={() => void onCheckHomework(item.id, !done)}
+                >
+                  <span>{item.name}</span>
+                  <span>{done ? "Done" : "Tap to check"}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        <button
+          type="button"
+          className="btn-ghost"
+          style={{ marginTop: 16 }}
+          onClick={onOpenPt}
+        >
+          Open PT Log
+        </button>
+      </section>
 
       <CheckinCard
         key={checkin?.id ?? "new"}
@@ -107,6 +200,24 @@ export function TodayView({ state, busy, onStart, onCheckin, onRest }: Props) {
   );
 }
 
+function PhaseHeading({
+  kicker,
+  title,
+  note,
+}: {
+  kicker: string;
+  title: string;
+  note?: string;
+}) {
+  return (
+    <div className="phase-head">
+      <p className="kicker">{kicker}</p>
+      <h2 className="display">{title}</h2>
+      {note ? <p className="lede">{note}</p> : null}
+    </div>
+  );
+}
+
 function RoutineCard({
   routine,
   state,
@@ -120,7 +231,7 @@ function RoutineCard({
 }) {
   const session = sessionOnDate(state.sessions, routine.id, state.today);
   const recommendation =
-    routine.slug === "scapula-neck"
+    routine.slug === "scapula-neck" || routine.phase === 2
       ? scapulaRecommendation(state, routine)
       : session?.completed
         ? { label: "Completed today", ready: false }
@@ -135,7 +246,12 @@ function RoutineCard({
         <div className="scrim" />
         <div className="media-copy">
           <p className="kicker">
-            {routine.cadence === "daily" ? "Daily" : "2–3× / week"} · {routine.durationMin} min
+            {routine.phase === 2
+              ? "Phase 2"
+              : routine.phase === 1
+                ? "Phase 1"
+                : "Custom"}{" "}
+            · {routine.cadence === "daily" ? "Daily" : "2–3× / week"} · {routine.durationMin} min
           </p>
           <h2 className="display" style={{ margin: "8px 0 0", fontSize: "2.15rem", lineHeight: 0.95 }}>
             {routine.name}
@@ -158,11 +274,7 @@ function RoutineCard({
             .map((exercise) => (
               <li key={exercise.id} className="exercise-row">
                 <span>{exercise.name}</span>
-                <span>
-                  {exercise.unit === "habit"
-                    ? "habit"
-                    : `${exercise.sets} × ${exercise.reps}`}
-                </span>
+                <span>{prescriptionLabel(exercise)}</span>
               </li>
             ))}
         </ul>
