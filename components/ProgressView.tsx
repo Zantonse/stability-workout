@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { formatShortDate } from "@/lib/dates";
 import { aptStreak, blockProgress, weeklyCompletion } from "@/lib/stats";
@@ -35,42 +36,73 @@ export function ProgressView({ state }: { state: AppState }) {
   const chartPoints = [...state.checkins].sort((a, b) => a.date.localeCompare(b.date));
 
   return (
-    <div className="space-y-5">
-      <header>
-        <h1 className="display text-4xl">Progress</h1>
-        <p className="mt-2 text-[var(--muted)]">
-          Consistency first. Symptoms should trend quieter as the pelvis and neck stay
-          mid-range.
-        </p>
-      </header>
+    <div>
+      <section className="page-hero">
+        <Image src="/images/hero-studio.jpg" alt="" fill sizes="(max-width: 760px) 100vw, 760px" />
+        <div className="scrim" />
+        <div className="hero-copy">
+          <p className="kicker">Block {block.week}</p>
+          <h1 className="display">Progress</h1>
+        </div>
+      </section>
+      <p className="lede" style={{ marginBottom: 16 }}>
+        Consistency first. Symptoms should trend quieter as the pelvis and neck stay
+        mid-range.
+      </p>
 
-      <section className="grid grid-cols-3 gap-3">
-        <Metric label="Streak" value={`${streak}d`} />
-        <Metric label="Week" value={`${weekly.rate}%`} />
-        <Metric label="Block" value={`W${block.week}`} />
+      <section className="stat-row">
+        <div className="glass stat">
+          <span>Streak</span>
+          <strong>{streak}d</strong>
+        </div>
+        <div className="glass stat">
+          <span>Week</span>
+          <strong>{weekly.rate}%</strong>
+        </div>
+        <div className="glass stat">
+          <span>Block</span>
+          <strong>W{block.week}</strong>
+        </div>
       </section>
 
-      <section className="card p-5">
-        <h2 className="display text-2xl">6-week block</h2>
-        <p className="mt-2 text-sm text-[var(--muted)]">
+      <section className="glass" style={{ padding: 18 }}>
+        <h2 className="display" style={{ margin: 0, fontSize: "1.8rem" }}>
+          6-week block
+        </h2>
+        <p className="lede">
           {formatShortDate(block.start)} – {formatShortDate(block.end)} · day {block.dayInBlock}{" "}
           of 42. Target: daily APT plus scapula work 2–3× a week.
         </p>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <Metric label="APT sessions" value={`${block.aptDone}/${block.aptTarget}`} />
-          <Metric
-            label="Scapula sessions"
-            value={`${block.scapulaDone}/${block.scapulaMin}–${block.scapulaMax}`}
-          />
+        <div className="stat-row" style={{ gridTemplateColumns: "1fr 1fr", marginTop: 14 }}>
+          <div className="glass stat">
+            <span>APT sessions</span>
+            <strong>
+              {block.aptDone}/{block.aptTarget}
+            </strong>
+          </div>
+          <div className="glass stat">
+            <span>Scapula sessions</span>
+            <strong>
+              {block.scapulaDone}/{block.scapulaMin}–{block.scapulaMax}
+            </strong>
+          </div>
         </div>
-        <div className="mt-4 space-y-2">
+        <div style={{ display: "grid", gap: 8 }}>
           {block.weeks.map((week) => (
             <div
               key={week.week}
-              className="flex items-center justify-between rounded-2xl bg-[var(--paper)] px-3 py-3 text-sm"
+              className="tabular"
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                gap: 12,
+                padding: "12px 4px",
+                borderTop: "1px solid var(--line)",
+                fontSize: 14,
+              }}
             >
               <span>Week {week.week}</span>
-              <span className="text-[var(--muted)]">
+              <span style={{ color: "var(--muted)" }}>
                 APT {week.aptCount}/7 · Scapula {week.scapulaCount}/3
               </span>
             </div>
@@ -78,25 +110,27 @@ export function ProgressView({ state }: { state: AppState }) {
         </div>
       </section>
 
-      <section className="card p-5">
-        <h2 className="display text-2xl">Symptom & posture trend</h2>
+      <section className="glass" style={{ padding: 18, marginTop: 16 }}>
+        <h2 className="display" style={{ margin: 0, fontSize: "1.8rem" }}>
+          Symptom & posture trend
+        </h2>
         {chartPoints.length === 0 ? (
-          <p className="mt-3 text-sm text-[var(--muted)]">
-            Save a check-in on Today to start the graph.
-          </p>
+          <p className="lede">Save a check-in on Today to start the graph.</p>
         ) : (
           <TrendChart points={chartPoints} />
         )}
       </section>
 
-      <section className="card p-5">
-        <h2 className="display text-2xl">Exercise history</h2>
-        <label className="mt-3 block text-sm font-medium">
+      <section className="glass" style={{ padding: 18, marginTop: 16 }}>
+        <h2 className="display" style={{ margin: 0, fontSize: "1.8rem" }}>
+          Exercise history
+        </h2>
+        <label style={{ display: "block", marginTop: 12, fontSize: 14, fontWeight: 600 }}>
           Exercise
           <select
             value={exerciseId}
             onChange={(event) => setExerciseId(event.target.value)}
-            className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-3"
+            className="select"
           >
             {exercises.map((exercise) => (
               <option key={exercise.id} value={exercise.id}>
@@ -105,33 +139,30 @@ export function ProgressView({ state }: { state: AppState }) {
             ))}
           </select>
         </label>
-        <div className="mt-4 space-y-2">
+        <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
           {history.length === 0 ? (
-            <p className="text-sm text-[var(--muted)]">No sessions logged for this drill yet.</p>
+            <p className="lede">No sessions logged for this drill yet.</p>
           ) : (
             history.map((row) => (
-              <div key={row.date} className="rounded-2xl bg-[var(--paper)] px-3 py-3">
-                <div className="flex justify-between text-sm">
-                  <span className="font-medium">{formatShortDate(row.date)}</span>
-                  <span className="text-[var(--muted)]">
+              <div
+                key={row.date}
+                style={{
+                  padding: "12px 0",
+                  borderTop: "1px solid var(--line)",
+                }}
+              >
+                <div className="tabular" style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                  <span style={{ fontWeight: 600 }}>{formatShortDate(row.date)}</span>
+                  <span style={{ color: "var(--muted)" }}>
                     {row.completed}/{row.total} sets
                   </span>
                 </div>
-                {row.notes ? <p className="mt-1 text-sm">{row.notes}</p> : null}
+                {row.notes ? <p className="lede" style={{ marginTop: 6 }}>{row.notes}</p> : null}
               </div>
             ))
           )}
         </div>
       </section>
-    </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="card px-3 py-4 text-center">
-      <p className="text-xs uppercase tracking-[0.14em] text-[var(--muted)]">{label}</p>
-      <p className="display mt-1 text-2xl">{value}</p>
     </div>
   );
 }
@@ -145,9 +176,9 @@ function TrendChart({
   const height = 160;
   const pad = 16;
   const series = [
-    { key: "lowBack" as const, color: "#2b6754", label: "Low back" },
-    { key: "neckNerve" as const, color: "#b8613a", label: "Neck nerve" },
-    { key: "aptAwareness" as const, color: "#a67c2d", label: "APT awareness" },
+    { key: "lowBack" as const, color: "#3ee0d0", label: "Low back" },
+    { key: "neckNerve" as const, color: "#ff7a6e", label: "Neck nerve" },
+    { key: "aptAwareness" as const, color: "#7c74ff", label: "APT awareness" },
   ];
 
   function x(index: number) {
@@ -159,8 +190,8 @@ function TrendChart({
   }
 
   return (
-    <div className="mt-4">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full">
+    <div style={{ marginTop: 14 }}>
+      <svg viewBox={`0 0 ${width} ${height}`} style={{ width: "100%", height: 176 }}>
         {[1, 2, 3, 4, 5].map((score) => (
           <line
             key={score}
@@ -168,7 +199,7 @@ function TrendChart({
             x2={width - pad}
             y1={y(score)}
             y2={y(score)}
-            stroke="#ddd4c4"
+            stroke="rgba(255,255,255,0.08)"
             strokeWidth="1"
           />
         ))}
@@ -194,12 +225,17 @@ function TrendChart({
           </g>
         ))}
       </svg>
-      <div className="mt-2 flex flex-wrap gap-3 text-xs text-[var(--muted)]">
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 8, fontSize: 12, color: "var(--muted)" }}>
         {series.map((item) => (
-          <span key={item.key} className="inline-flex items-center gap-1.5">
+          <span key={item.key} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <span
-              className="inline-block h-2 w-2 rounded-full"
-              style={{ background: item.color }}
+              style={{
+                display: "inline-block",
+                width: 8,
+                height: 8,
+                borderRadius: 99,
+                background: item.color,
+              }}
             />
             {item.label}
           </span>

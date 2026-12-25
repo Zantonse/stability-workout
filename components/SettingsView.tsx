@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { downloadBackup, postState } from "@/lib/client";
 import type { AppState, Exercise, ExerciseUnit, Routine } from "@/lib/types";
@@ -17,17 +18,24 @@ export function SettingsView({ state, busy, onSave, onImported }: Props) {
   const [message, setMessage] = useState<string | null>(null);
 
   return (
-    <div className="space-y-5">
-      <header>
-        <h1 className="display text-4xl">Settings</h1>
-        <p className="mt-2 text-[var(--muted)]">
-          Adjust the plan, keep a backup, and stay inside a pain-free range.
-        </p>
-      </header>
+    <div>
+      <section className="page-hero">
+        <Image src="/images/runner-studio.jpg" alt="" fill sizes="(max-width: 760px) 100vw, 760px" />
+        <div className="scrim" />
+        <div className="hero-copy">
+          <p className="kicker">Plan</p>
+          <h1 className="display">Settings</h1>
+        </div>
+      </section>
+      <p className="lede" style={{ marginBottom: 16 }}>
+        Adjust the plan, keep a backup, and stay inside a pain-free range.
+      </p>
 
-      <section className="card p-5">
-        <h2 className="display text-2xl">Session defaults</h2>
-        <label className="mt-4 block text-sm font-medium">
+      <section className="glass" style={{ padding: 18 }}>
+        <h2 className="display" style={{ margin: 0, fontSize: "1.8rem" }}>
+          Session defaults
+        </h2>
+        <label style={{ display: "block", marginTop: 14, fontSize: 14, fontWeight: 600 }}>
           Rest timer (seconds)
           <input
             type="number"
@@ -35,22 +43,23 @@ export function SettingsView({ state, busy, onSave, onImported }: Props) {
             max={180}
             value={restSeconds}
             onChange={(event) => setRestSeconds(Number(event.target.value))}
-            className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-3"
+            className="field"
           />
         </label>
-        <label className="mt-4 block text-sm font-medium">
+        <label style={{ display: "block", marginTop: 14, fontSize: 14, fontWeight: 600 }}>
           6-week block start
           <input
             type="date"
             value={blockStart}
             onChange={(event) => setBlockStart(event.target.value)}
-            className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-3"
+            className="field"
           />
         </label>
         <button
           type="button"
           disabled={busy}
-          className="touch mt-4 w-full rounded-2xl bg-[var(--sage)] text-white"
+          className="btn-primary"
+          style={{ marginTop: 16 }}
           onClick={() =>
             void onSave({ action: "profile", restSeconds, blockStart }).then(() =>
               setMessage("Defaults saved"),
@@ -74,14 +83,15 @@ export function SettingsView({ state, busy, onSave, onImported }: Props) {
 
       <NewRoutine busy={busy} onSave={onSave} />
 
-      <section className="card p-5">
-        <h2 className="display text-2xl">Backup</h2>
-        <p className="mt-2 text-sm text-[var(--muted)]">
-          Export a JSON file, or import one to restore this log.
-        </p>
+      <section className="glass" style={{ padding: 18, marginTop: 16 }}>
+        <h2 className="display" style={{ margin: 0, fontSize: "1.8rem" }}>
+          Backup
+        </h2>
+        <p className="lede">Export a JSON file, or import one to restore this log.</p>
         <button
           type="button"
-          className="touch mt-4 w-full rounded-2xl border border-[var(--line)] bg-white"
+          className="btn-ghost"
+          style={{ marginTop: 16 }}
           onClick={() =>
             void downloadBackup()
               .then(() => setMessage("Backup downloaded"))
@@ -92,12 +102,12 @@ export function SettingsView({ state, busy, onSave, onImported }: Props) {
         >
           Export JSON
         </button>
-        <label className="touch mt-3 flex w-full items-center justify-center rounded-2xl bg-[var(--ink)] text-white">
+        <label className="btn-ink" style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>
           Import JSON
           <input
             type="file"
             accept="application/json"
-            className="hidden"
+            hidden
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (!file) return;
@@ -115,12 +125,14 @@ export function SettingsView({ state, busy, onSave, onImported }: Props) {
             }}
           />
         </label>
-        {message ? <p className="mt-3 text-sm text-[var(--sage)]">{message}</p> : null}
+        {message ? <p className="lede" style={{ color: "var(--cyan)" }}>{message}</p> : null}
       </section>
 
-      <section className="card p-5">
-        <h2 className="display text-2xl">Safety notes</h2>
-        <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-[var(--muted)]">
+      <section className="glass" style={{ padding: 18, marginTop: 16 }}>
+        <h2 className="display" style={{ margin: 0, fontSize: "1.8rem" }}>
+          Safety notes
+        </h2>
+        <ul className="lede" style={{ paddingLeft: 18 }}>
           <li>Keep a micro-bend in elbows, knees, and hips. Do not lock out.</li>
           <li>Stop any drill that causes tingling, numbness, or a joint pop.</li>
           <li>Skip passive hip-flexor stretching, dead hangs, heavy overhead carries, and prone neck extension.</li>
@@ -143,29 +155,32 @@ function RoutineEditor({
   const [description, setDescription] = useState(routine.description);
 
   return (
-    <section className="card p-5">
-      <h2 className="display text-2xl">{routine.name}</h2>
-      <label className="mt-3 block text-sm font-medium">
+    <section className="glass" style={{ padding: 18, marginTop: 16 }}>
+      <h2 className="display" style={{ margin: 0, fontSize: "1.8rem" }}>
+        {routine.name}
+      </h2>
+      <label style={{ display: "block", marginTop: 12, fontSize: 14, fontWeight: 600 }}>
         Name
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
-          className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-3"
+          className="field"
         />
       </label>
-      <label className="mt-3 block text-sm font-medium">
+      <label style={{ display: "block", marginTop: 12, fontSize: 14, fontWeight: 600 }}>
         Description
         <textarea
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={2}
-          className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-3"
+          className="area"
         />
       </label>
       <button
         type="button"
         disabled={busy}
-        className="touch mt-3 w-full rounded-2xl border border-[var(--line)]"
+        className="btn-ghost"
+        style={{ marginTop: 12 }}
         onClick={() =>
           void onSave({
             action: "routine",
@@ -180,7 +195,7 @@ function RoutineEditor({
       >
         Save routine
       </button>
-      <div className="mt-4 space-y-3">
+      <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
         {routine.exercises
           .filter((exercise) => !exercise.archived)
           .map((exercise) => (
@@ -209,19 +224,27 @@ function ExerciseEditor({
   const [draft, setDraft] = useState(exercise);
 
   return (
-    <div className="rounded-2xl bg-[var(--paper)] p-3">
+    <div
+      style={{
+        padding: 12,
+        borderRadius: 18,
+        border: "1px solid var(--line)",
+        background: "rgba(255,255,255,0.03)",
+      }}
+    >
       <input
         value={draft.name}
         onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-        className="w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2"
+        className="field"
+        style={{ marginTop: 0 }}
       />
       <textarea
         value={draft.cue}
         onChange={(event) => setDraft({ ...draft, cue: event.target.value })}
         rows={3}
-        className="mt-2 w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm"
+        className="area"
       />
-      <div className="mt-2 grid grid-cols-3 gap-2">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 8 }}>
         <NumberField
           label="Sets"
           value={draft.sets}
@@ -238,11 +261,11 @@ function ExerciseEditor({
           onChange={(holdSeconds) => setDraft({ ...draft, holdSeconds })}
         />
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
         <button
           type="button"
           disabled={busy}
-          className="touch rounded-2xl bg-[var(--sage)] text-sm text-white"
+          className="btn-primary"
           onClick={() =>
             void onSave({
               action: "exercise",
@@ -263,7 +286,7 @@ function ExerciseEditor({
         <button
           type="button"
           disabled={busy}
-          className="touch rounded-2xl border border-[var(--line)] text-sm"
+          className="btn-ghost"
           onClick={() => void onSave({ action: "archive-exercise", id: draft.id })}
         >
           Remove
@@ -287,25 +310,32 @@ function NewExercise({
   const [unit, setUnit] = useState<ExerciseUnit>("reps");
 
   return (
-    <div className="mt-4 rounded-2xl border border-dashed border-[var(--line)] p-3">
-      <p className="text-sm font-medium">Add a drill</p>
+    <div
+      style={{
+        marginTop: 14,
+        padding: 12,
+        borderRadius: 18,
+        border: "1px dashed var(--line-strong)",
+      }}
+    >
+      <p style={{ margin: 0, fontWeight: 600 }}>Add a drill</p>
       <input
         value={name}
         onChange={(event) => setName(event.target.value)}
         placeholder="Exercise name"
-        className="mt-2 w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2"
+        className="field"
       />
       <textarea
         value={cue}
         onChange={(event) => setCue(event.target.value)}
         placeholder="Form cue"
         rows={2}
-        className="mt-2 w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm"
+        className="area"
       />
       <select
         value={unit}
         onChange={(event) => setUnit(event.target.value as ExerciseUnit)}
-        className="mt-2 w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2"
+        className="select"
       >
         <option value="reps">Reps</option>
         <option value="breaths">Breaths</option>
@@ -315,7 +345,8 @@ function NewExercise({
       <button
         type="button"
         disabled={busy || !name.trim()}
-        className="touch mt-2 w-full rounded-2xl bg-[var(--ink)] text-white disabled:opacity-50"
+        className="btn-ink"
+        style={{ marginTop: 10 }}
         onClick={() =>
           void onSave({
             action: "exercise",
@@ -348,18 +379,21 @@ function NewRoutine({
 }) {
   const [name, setName] = useState("");
   return (
-    <section className="card p-5">
-      <h2 className="display text-2xl">Custom routine</h2>
+    <section className="glass" style={{ padding: 18, marginTop: 16 }}>
+      <h2 className="display" style={{ margin: 0, fontSize: "1.8rem" }}>
+        Custom routine
+      </h2>
       <input
         value={name}
         onChange={(event) => setName(event.target.value)}
         placeholder="Routine name"
-        className="mt-3 w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-3"
+        className="field"
       />
       <button
         type="button"
         disabled={busy || !name.trim()}
-        className="touch mt-3 w-full rounded-2xl bg-[var(--sage)] text-white disabled:opacity-50"
+        className="btn-primary"
+        style={{ marginTop: 12 }}
         onClick={() =>
           void onSave({
             action: "routine",
@@ -387,13 +421,13 @@ function NumberField({
   onChange: (value: number) => void;
 }) {
   return (
-    <label className="text-xs text-[var(--muted)]">
+    <label style={{ fontSize: 12, color: "var(--muted)" }}>
       {label}
       <input
         type="number"
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="mt-1 w-full rounded-xl border border-[var(--line)] bg-white px-2 py-2 text-sm text-[var(--ink)]"
+        className="field"
       />
     </label>
   );

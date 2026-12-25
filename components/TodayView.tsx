@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { formatLongDate } from "@/lib/dates";
 import {
@@ -19,6 +20,12 @@ type Props = {
   onRest: () => Promise<unknown>;
 };
 
+function routineImage(slug: string) {
+  if (slug === "scapula-neck") return "/images/scapula-wall.jpg";
+  if (slug === "daily-apt") return "/images/apt-floor.jpg";
+  return "/images/runner-studio.jpg";
+}
+
 export function TodayView({ state, busy, onStart, onCheckin, onRest }: Props) {
   const routines = state.routines.filter((routine) => !routine.archived);
   const apt = routines.find((routine) => routine.slug === "daily-apt") ?? routines[0];
@@ -28,25 +35,37 @@ export function TodayView({ state, busy, onStart, onCheckin, onRest }: Props) {
   const checkin = latestCheckin(state.checkins, state.today);
 
   return (
-    <div className="space-y-5">
-      <header>
-        <p className="text-sm uppercase tracking-[0.18em] text-[var(--muted)]">
-          {formatLongDate(state.today)}
-        </p>
-        <h1 className="display mt-1 text-4xl leading-none">Stay mid-range.</h1>
-        <p className="mt-3 max-w-xl text-[var(--muted)]">
-          Soft knees, quiet ribs, pelvis stacked. Stop any drill that tingles, pops, or
-          makes a joint feel loose.
-        </p>
-      </header>
+    <div>
+      <section className="hero">
+        <Image src="/images/hero-studio.jpg" alt="" fill sizes="(max-width: 760px) 100vw, 760px" priority />
+        <div className="scrim" />
+        <div className="hero-copy">
+          <p className="kicker">{formatLongDate(state.today)}</p>
+          <h1 className="display">
+            Stay <em>mid-range.</em>
+          </h1>
+          <p className="lede" style={{ color: "rgba(245,247,251,0.82)" }}>
+            Soft knees, quiet ribs, pelvis stacked. Stop any drill that tingles, pops, or
+            makes a joint feel loose.
+          </p>
+        </div>
+      </section>
 
-      <section className="grid grid-cols-3 gap-3">
-        <Stat label="Streak" value={`${streak}d`} />
-        <Stat label="This week" value={`${weekly.rate}%`} />
-        <Stat
-          label="Scapula"
-          value={`${weekly.scapulaDone}/${weekly.scapulaTarget}`}
-        />
+      <section className="stat-row">
+        <div className="glass stat">
+          <span>Streak</span>
+          <strong>{streak}d</strong>
+        </div>
+        <div className="glass stat">
+          <span>This week</span>
+          <strong>{weekly.rate}%</strong>
+        </div>
+        <div className="glass stat">
+          <span>Scapula</span>
+          <strong>
+            {weekly.scapulaDone}/{weekly.scapulaTarget}
+          </strong>
+        </div>
       </section>
 
       {routines.map((routine) => (
@@ -66,29 +85,24 @@ export function TodayView({ state, busy, onStart, onCheckin, onRest }: Props) {
         onSave={onCheckin}
       />
 
-      <section className="card p-5">
-        <h2 className="display text-2xl">Rest day</h2>
-        <p className="mt-2 text-sm text-[var(--muted)]">
+      <section className="glass" style={{ padding: 18, marginTop: 18 }}>
+        <p className="kicker">Recovery</p>
+        <h2 className="display" style={{ margin: "8px 0 0", fontSize: "2rem" }}>
+          Rest day
+        </h2>
+        <p className="lede">
           Recovery counts. Mark today if you are skipping loaded work on purpose.
         </p>
         <button
           type="button"
           disabled={busy || restToday}
           onClick={() => void onRest()}
-          className="touch mt-4 w-full rounded-2xl border border-[var(--line)] bg-white px-4 font-medium disabled:opacity-60"
+          className="btn-ghost"
+          style={{ marginTop: 16 }}
         >
           {restToday ? "Rest day logged" : "Log today as rest"}
         </button>
       </section>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="card px-3 py-4 text-center">
-      <p className="text-xs uppercase tracking-[0.14em] text-[var(--muted)]">{label}</p>
-      <p className="display mt-1 text-2xl">{value}</p>
     </div>
   );
 }
@@ -115,54 +129,56 @@ function RoutineCard({
   const totalSets = session?.items.length ?? 0;
 
   return (
-    <section className="card p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs uppercase tracking-[0.16em] text-[var(--sage)]">
-            {routine.cadence === "daily" ? "Daily" : "2–3× / week"}
+    <section className="glass routine">
+      <div className="routine-media">
+        <Image src={routineImage(routine.slug)} alt="" fill sizes="(max-width: 760px) 100vw, 760px" />
+        <div className="scrim" />
+        <div className="media-copy">
+          <p className="kicker">
+            {routine.cadence === "daily" ? "Daily" : "2–3× / week"} · {routine.durationMin} min
           </p>
-          <h2 className="display mt-1 text-2xl leading-tight">{routine.name}</h2>
+          <h2 className="display" style={{ margin: "8px 0 0", fontSize: "2.15rem", lineHeight: 0.95 }}>
+            {routine.name}
+          </h2>
         </div>
-        <span className="rounded-full bg-[var(--sage-soft)] px-3 py-1 text-xs font-medium text-[var(--sage-2)]">
-          {routine.durationMin} min
-        </span>
       </div>
-      <p className="mt-3 text-sm text-[var(--muted)]">{routine.description}</p>
-      <p className="mt-3 text-sm font-medium">{recommendation.label}</p>
-      {session && !session.completed ? (
-        <p className="mt-1 text-sm text-[var(--muted)]">
-          In progress · {doneSets}/{totalSets} sets checked
+      <div className="routine-body">
+        <p className="lede" style={{ marginTop: 0 }}>
+          {routine.description}
         </p>
-      ) : null}
-      <ul className="mt-4 space-y-2">
-        {routine.exercises
-          .filter((exercise) => !exercise.archived)
-          .map((exercise) => (
-            <li
-              key={exercise.id}
-              className="flex items-center justify-between rounded-2xl bg-[var(--paper)] px-3 py-3 text-sm"
-            >
-              <span>{exercise.name}</span>
-              <span className="text-[var(--muted)]">
-                {exercise.unit === "habit"
-                  ? "habit"
-                  : `${exercise.sets} × ${exercise.reps}`}
-              </span>
-            </li>
-          ))}
-      </ul>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void onStart(routine.id, state.today)}
-        className="touch mt-4 w-full rounded-2xl bg-[var(--sage)] px-4 font-medium text-white disabled:opacity-60"
-      >
-        {session?.completed
-          ? "Review today’s session"
-          : session
-            ? "Continue session"
-            : "Start session"}
-      </button>
+        <p style={{ margin: "12px 0 0", fontWeight: 600 }}>{recommendation.label}</p>
+        {session && !session.completed ? (
+          <p className="lede" style={{ marginTop: 6 }}>
+            In progress · {doneSets}/{totalSets} sets checked
+          </p>
+        ) : null}
+        <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0" }}>
+          {routine.exercises
+            .filter((exercise) => !exercise.archived)
+            .map((exercise) => (
+              <li key={exercise.id} className="exercise-row">
+                <span>{exercise.name}</span>
+                <span>
+                  {exercise.unit === "habit"
+                    ? "habit"
+                    : `${exercise.sets} × ${exercise.reps}`}
+                </span>
+              </li>
+            ))}
+        </ul>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void onStart(routine.id, state.today)}
+          className="btn-start"
+        >
+          {session?.completed
+            ? "Review Workout"
+            : session
+              ? "Continue Workout"
+              : "Start Workout"}
+        </button>
+      </div>
     </section>
   );
 }
@@ -183,17 +199,16 @@ function CheckinCard({
   const [saved, setSaved] = useState(Boolean(initial));
 
   return (
-    <section className="card p-5">
-      <h2 className="display text-2xl">Symptom & posture check-in</h2>
-      <p className="mt-2 text-sm text-[var(--muted)]">
+    <section className="glass" style={{ padding: 18, marginTop: 18 }}>
+      <p className="kicker">Daily signal</p>
+      <h2 className="display" style={{ margin: "8px 0 0", fontSize: "2rem" }}>
+        Symptom & posture check-in
+      </h2>
+      <p className="lede">
         1 is quiet and easy. 5 is loud. Awareness is the exception: 5 means you kept
         catching a forward pelvis and resetting it.
       </p>
-      <ScoreRow
-        label="Low-back tightness"
-        value={lowBack}
-        onChange={setLowBack}
-      />
+      <ScoreRow label="Low-back tightness" value={lowBack} onChange={setLowBack} />
       <ScoreRow
         label="Base-of-neck nerve symptoms"
         value={neckNerve}
@@ -204,13 +219,13 @@ function CheckinCard({
         value={aptAwareness}
         onChange={setAptAwareness}
       />
-      <label className="mt-4 block text-sm font-medium">
+      <label style={{ display: "block", marginTop: 16, fontSize: 14, fontWeight: 600 }}>
         Notes
         <textarea
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           rows={3}
-          className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-3"
+          className="area"
           placeholder="Optional: what you noticed standing, walking, or lying down"
         />
       </label>
@@ -222,7 +237,8 @@ function CheckinCard({
             setSaved(true),
           )
         }
-        className="touch mt-4 w-full rounded-2xl bg-[var(--ink)] px-4 font-medium text-white disabled:opacity-60"
+        className="btn-ink"
+        style={{ marginTop: 16 }}
       >
         {saved ? "Update check-in" : "Save check-in"}
       </button>
@@ -240,19 +256,16 @@ function ScoreRow({
   onChange: (value: number) => void;
 }) {
   return (
-    <fieldset className="mt-4">
-      <legend className="text-sm font-medium">{label}</legend>
-      <div className="mt-2 grid grid-cols-5 gap-2">
+    <fieldset style={{ margin: "16px 0 0", border: 0, padding: 0 }}>
+      <legend style={{ fontSize: 14, fontWeight: 600 }}>{label}</legend>
+      <div className="score-grid" style={{ marginTop: 8 }}>
         {[1, 2, 3, 4, 5].map((score) => (
           <button
             key={score}
             type="button"
+            aria-pressed={value === score}
             onClick={() => onChange(score)}
-            className={`touch rounded-2xl text-sm font-medium ${
-              value === score
-                ? "bg-[var(--sage)] text-white"
-                : "border border-[var(--line)] bg-white"
-            }`}
+            className="score-btn"
           >
             {score}
           </button>

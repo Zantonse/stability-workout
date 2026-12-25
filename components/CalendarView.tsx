@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { formatLongDate, monthLabel } from "@/lib/dates";
 import type { AppState, Session } from "@/lib/types";
@@ -40,72 +41,85 @@ export function CalendarView({
   }
 
   return (
-    <div className="space-y-5">
-      <header>
-        <h1 className="display text-4xl">History</h1>
-        <p className="mt-2 text-[var(--muted)]">
-          Tap a day to review, edit, or log a session. Future dates stay closed.
-        </p>
-      </header>
+    <div>
+      <section className="page-hero">
+        <Image src="/images/progress-still.jpg" alt="" fill sizes="(max-width: 760px) 100vw, 760px" />
+        <div className="scrim" />
+        <div className="hero-copy">
+          <p className="kicker">Archive</p>
+          <h1 className="display">History</h1>
+        </div>
+      </section>
+      <p className="lede" style={{ marginBottom: 16 }}>
+        Tap a day to review, edit, or log a session. Future dates stay closed.
+      </p>
 
-      <section className="card p-4">
-        <div className="flex items-center justify-between">
+      <section className="glass" style={{ padding: 16 }}>
+        <div className="month-nav">
           <button
             type="button"
-            className="touch rounded-2xl border border-[var(--line)] px-4"
+            className="btn-ghost"
+            style={{ width: "auto", minWidth: 84, padding: "0 16px" }}
             onClick={() => shift(-1)}
           >
             Prev
           </button>
-          <h2 className="display text-2xl">{monthLabel(year, month)}</h2>
+          <h2 className="display month-label">
+            {monthLabel(year, month)}
+          </h2>
           <button
             type="button"
-            className="touch rounded-2xl border border-[var(--line)] px-4"
+            className="btn-ghost"
+            style={{ width: "auto", minWidth: 84, padding: "0 16px" }}
             onClick={() => shift(1)}
           >
             Next
           </button>
         </div>
-        <div className="mt-4 grid grid-cols-7 gap-1 text-center text-xs uppercase tracking-[0.12em] text-[var(--muted)]">
+        <div
+          className="cal-grid"
+          style={{
+            marginTop: 16,
+            textAlign: "center",
+            fontSize: 11,
+            letterSpacing: "0.12em",
+            textTransform: "uppercase",
+            color: "var(--muted)",
+          }}
+        >
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
             <span key={day}>{day}</span>
           ))}
         </div>
-        <div className="mt-2 grid grid-cols-7 gap-1">
+        <div className="cal-grid" style={{ marginTop: 8 }}>
           {cells.map((cell, index) => {
             if (!cell) return <span key={`empty-${index}`} />;
             const marks = dayMarks(state, cell);
             const disabled = cell > state.today;
+            const selectedDay = selected === cell;
             return (
               <button
                 key={cell}
                 type="button"
                 disabled={disabled}
+                aria-pressed={selectedDay}
                 onClick={() => onSelectDate(cell)}
-                className={`min-h-14 rounded-2xl px-1 py-2 text-sm ${
-                  selected === cell
-                    ? "bg-[var(--sage)] text-white"
-                    : disabled
-                      ? "text-[var(--line)]"
-                      : "bg-[var(--paper)]"
-                }`}
+                className="cal-day"
               >
-                <span className="block font-medium">{Number(cell.slice(8))}</span>
-                <span className="mt-1 flex justify-center gap-0.5">
-                  {marks.apt ? <Dot color={selected === cell ? "#fff" : "#2b6754"} /> : null}
-                  {marks.scapula ? (
-                    <Dot color={selected === cell ? "#f3e0d4" : "#b8613a"} />
-                  ) : null}
-                  {marks.rest ? <Dot color={selected === cell ? "#dceae3" : "#6d675c"} /> : null}
+                <span style={{ display: "block", fontWeight: 600 }}>{Number(cell.slice(8))}</span>
+                <span style={{ display: "flex", justifyContent: "center", gap: 3, marginTop: 4 }}>
+                  {marks.apt ? <Dot color={selectedDay ? "#fff" : "#3ee0d0"} /> : null}
+                  {marks.scapula ? <Dot color={selectedDay ? "#ffd2cd" : "#ff7a6e"} /> : null}
+                  {marks.rest ? <Dot color={selectedDay ? "#d9d4ff" : "#9aa6bd"} /> : null}
                 </span>
               </button>
             );
           })}
         </div>
-        <div className="mt-4 flex flex-wrap gap-3 text-xs text-[var(--muted)]">
-          <Legend color="#2b6754" label="APT" />
-          <Legend color="#b8613a" label="Scapula" />
-          <Legend color="#6d675c" label="Rest" />
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 14, fontSize: 12, color: "var(--muted)" }}>
+          <Legend color="#3ee0d0" label="APT" />
+          <Legend color="#ff7a6e" label="Scapula" />
+          <Legend color="#9aa6bd" label="Rest" />
         </div>
       </section>
 
@@ -147,13 +161,15 @@ function DayDetail({
   const checkin = state.checkins.find((item) => item.date === date);
 
   return (
-    <section className="card p-5">
-      <h2 className="display text-2xl">{formatLongDate(date)}</h2>
+    <section className="glass" style={{ padding: 18, marginTop: 16 }}>
+      <h2 className="display" style={{ margin: 0, fontSize: "1.8rem" }}>
+        {formatLongDate(date)}
+      </h2>
       {future ? (
-        <p className="mt-3 text-sm text-[var(--muted)]">Future days cannot be logged.</p>
+        <p className="lede">Future days cannot be logged.</p>
       ) : (
         <>
-          <div className="mt-4 space-y-3">
+          <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
             {state.routines
               .filter((routine) => !routine.archived)
               .map((routine) => {
@@ -161,12 +177,17 @@ function DayDetail({
                 return (
                   <div
                     key={routine.id}
-                    className="rounded-2xl bg-[var(--paper)] px-4 py-3"
+                    style={{
+                      padding: 14,
+                      borderRadius: 18,
+                      border: "1px solid var(--line)",
+                      background: "rgba(255,255,255,0.03)",
+                    }}
                   >
-                    <div className="flex items-center justify-between gap-3">
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
                       <div>
-                        <p className="font-medium">{routine.name}</p>
-                        <p className="text-sm text-[var(--muted)]">
+                        <p style={{ margin: 0, fontWeight: 600 }}>{routine.name}</p>
+                        <p className="lede" style={{ marginTop: 4 }}>
                           {session
                             ? session.completed
                               ? `Completed · ${safetyLabel(session.safety)}`
@@ -176,7 +197,8 @@ function DayDetail({
                       </div>
                       <button
                         type="button"
-                        className="touch rounded-2xl bg-[var(--sage)] px-3 text-sm text-white"
+                        className="btn-primary"
+                        style={{ width: "auto", minWidth: 84, padding: "0 16px" }}
                         onClick={() =>
                           session
                             ? onOpenSession(session)
@@ -189,8 +211,15 @@ function DayDetail({
                     {session ? (
                       <button
                         type="button"
-                        className="mt-2 text-sm text-[var(--danger)]"
                         onClick={() => void onDeleteSession(session.id)}
+                        style={{
+                          marginTop: 10,
+                          border: 0,
+                          background: "transparent",
+                          color: "var(--danger)",
+                          padding: 0,
+                          minHeight: 44,
+                        }}
                       >
                         Delete session
                       </button>
@@ -200,26 +229,18 @@ function DayDetail({
               })}
           </div>
           {checkin ? (
-            <p className="mt-4 text-sm text-[var(--muted)]">
+            <p className="lede tabular">
               Check-in · back {checkin.lowBack}/5 · neck {checkin.neckNerve}/5 · awareness{" "}
               {checkin.aptAwareness}/5
             </p>
           ) : null}
-          <div className="mt-4 flex gap-2">
+          <div style={{ marginTop: 14 }}>
             {rest ? (
-              <button
-                type="button"
-                className="touch flex-1 rounded-2xl border border-[var(--line)]"
-                onClick={() => void onClearRest(date)}
-              >
+              <button type="button" className="btn-ghost" onClick={() => void onClearRest(date)}>
                 Clear rest day
               </button>
             ) : (
-              <button
-                type="button"
-                className="touch flex-1 rounded-2xl border border-[var(--line)]"
-                onClick={() => void onRest(date)}
-              >
+              <button type="button" className="btn-ghost" onClick={() => void onRest(date)}>
                 Mark rest day
               </button>
             )}
@@ -264,15 +285,20 @@ function buildMonth(year: number, month: number) {
 function Dot({ color }: { color: string }) {
   return (
     <span
-      className="inline-block h-1.5 w-1.5 rounded-full"
-      style={{ background: color }}
+      style={{
+        display: "inline-block",
+        width: 6,
+        height: 6,
+        borderRadius: 99,
+        background: color,
+      }}
     />
   );
 }
 
 function Legend({ color, label }: { color: string; label: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
       <Dot color={color} />
       {label}
     </span>

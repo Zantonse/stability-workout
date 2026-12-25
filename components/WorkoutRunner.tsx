@@ -1,7 +1,7 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-
 import { unitLabel } from "@/lib/stats";
 import type { AppState, SafetyStatus, Session, SessionItem } from "@/lib/types";
 
@@ -105,50 +105,65 @@ export function WorkoutRunner({
   }
 
   const completedCount = items.filter((item) => item.completed).length;
+  const hero =
+    routine?.slug === "scapula-neck"
+      ? "/images/scapula-wall.jpg"
+      : "/images/runner-studio.jpg";
 
   return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-[var(--paper)]">
-      <div className={`mx-auto min-h-full w-full max-w-[720px] px-4 pt-5 ${restLeft != null ? "pb-44" : "pb-28"}`}>
-        <div className="flex items-center justify-between gap-3">
+    <div className="runner">
+      <div
+        className="runner-inner"
+        style={{ paddingBottom: restLeft != null ? 210 : 140 }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
           <button
             type="button"
             onClick={onClose}
-            className="touch rounded-2xl border border-[var(--line)] bg-white px-4"
+            className="btn-ghost"
+            style={{ width: "auto", minWidth: 96, padding: "0 18px" }}
           >
             Close
           </button>
-          <p className="text-sm text-[var(--muted)]">
+          <p className="tabular" style={{ margin: 0, alignSelf: "center", color: "var(--muted)" }}>
             {completedCount}/{items.length} sets
           </p>
         </div>
-        <h1 className="display mt-4 text-3xl">{routine?.name ?? "Session"}</h1>
-        <p className="mt-2 text-sm text-[var(--muted)]">
+
+        <section className="page-hero" style={{ marginTop: 16 }}>
+          <Image src={hero} alt="" fill sizes="(max-width: 760px) 100vw, 760px" />
+          <div className="scrim" />
+          <div className="hero-copy">
+            <p className="kicker">Session</p>
+            <h1 className="display" style={{ fontSize: "clamp(2.1rem, 8vw, 3.2rem)" }}>
+              {routine?.name ?? "Session"}
+            </h1>
+          </div>
+        </section>
+        <p className="lede">
           Mid-range only. Soften locked joints. Skip anything that tingles or pops.
         </p>
 
-        <div className="mt-5 space-y-4">
+        <div style={{ marginTop: 18, display: "grid", gap: 14 }}>
           {grouped.map(([exerciseId, exerciseItems]) => {
             const exercise = routine?.exercises.find((item) => item.id === exerciseId);
             const cue = exercise?.cue ?? "";
             const unit = exerciseItems[0]?.unit ?? "reps";
             return (
-              <section key={exerciseId} className="card p-4">
-                <div className="flex items-start justify-between gap-3">
+              <section key={exerciseId} className="glass" style={{ padding: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
                   <div>
-                    <h2 className="text-lg font-semibold">
-                      {exerciseItems[0]?.exerciseName}
-                    </h2>
-                    <p className="text-sm text-[var(--muted)]">
+                    <h2 style={{ margin: 0, fontSize: 18 }}>{exerciseItems[0]?.exerciseName}</h2>
+                    <p className="lede" style={{ marginTop: 4 }}>
                       {unitLabel(unit, Boolean(exercise?.perSide))}
-                      {exercise?.holdSeconds
-                        ? ` · ${exercise.holdSeconds}s hold`
-                        : ""}
+                      {exercise?.holdSeconds ? ` · ${exercise.holdSeconds}s hold` : ""}
                     </p>
                   </div>
                   {cue ? (
                     <button
                       type="button"
-                      className="touch shrink-0 whitespace-nowrap rounded-2xl bg-[var(--sage-soft)] px-3 text-sm text-[var(--sage-2)]"
+                      className="btn-ghost"
+                      style={{ width: "auto", minHeight: 48, padding: "0 14px", whiteSpace: "nowrap" }}
                       onClick={() =>
                         setOpenCue((current) =>
                           current === exerciseId ? null : exerciseId,
@@ -160,17 +175,35 @@ export function WorkoutRunner({
                   ) : null}
                 </div>
                 {openCue === exerciseId ? (
-                  <p className="mt-3 rounded-2xl bg-[var(--paper)] px-3 py-3 text-sm leading-6">
+                  <p
+                    style={{
+                      margin: "12px 0 0",
+                      padding: 12,
+                      borderRadius: 16,
+                      background: "rgba(255,255,255,0.04)",
+                      lineHeight: 1.55,
+                      fontSize: 14,
+                    }}
+                  >
                     {cue}
                   </p>
                 ) : null}
 
                 {unit !== "habit" ? (
-                  <div className="mt-3 flex items-center gap-2">
-                    <span className="text-sm text-[var(--muted)]">Target</span>
+                  <div
+                    style={{
+                      marginTop: 14,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <span style={{ color: "var(--muted)", fontSize: 14 }}>Target</span>
                     <button
                       type="button"
-                      className="touch w-12 rounded-2xl border border-[var(--line)] bg-white"
+                      className="btn-ghost"
+                      style={{ width: 52, minHeight: 52 }}
                       onClick={() => {
                         const nextReps = Math.max(1, (exerciseItems[0]?.targetReps ?? 1) - 1);
                         const next = items.map((item) =>
@@ -184,12 +217,13 @@ export function WorkoutRunner({
                     >
                       −
                     </button>
-                    <span className="w-8 text-center font-medium">
+                    <span className="tabular" style={{ width: 28, textAlign: "center", fontWeight: 700 }}>
                       {exerciseItems[0]?.targetReps}
                     </span>
                     <button
                       type="button"
-                      className="touch w-12 rounded-2xl border border-[var(--line)] bg-white"
+                      className="btn-ghost"
+                      style={{ width: 52, minHeight: 52 }}
                       onClick={() => {
                         const nextReps = Math.min(50, (exerciseItems[0]?.targetReps ?? 1) + 1);
                         const next = items.map((item) =>
@@ -204,7 +238,7 @@ export function WorkoutRunner({
                       +
                     </button>
                     {exercise?.holdSeconds ? (
-                      <label className="ml-auto text-sm text-[var(--muted)]">
+                      <label style={{ marginLeft: "auto", color: "var(--muted)", fontSize: 14 }}>
                         Hold
                         <input
                           type="number"
@@ -221,18 +255,20 @@ export function WorkoutRunner({
                             setItems(next);
                             void persist(next);
                           }}
-                          className="ml-2 w-16 rounded-xl border border-[var(--line)] px-2 py-2"
+                          className="field"
+                          style={{ width: 72, marginLeft: 8, marginTop: 0, padding: "10px 8px" }}
                         />
                       </label>
                     ) : null}
                   </div>
                 ) : null}
 
-                <div className="mt-3 space-y-2">
+                <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
                   {exerciseItems.map((item) => (
                     <button
                       key={item.id}
                       type="button"
+                      data-done={item.completed ? "true" : "false"}
                       onClick={() =>
                         updateItem(
                           item.id,
@@ -240,11 +276,7 @@ export function WorkoutRunner({
                           !item.completed && unit !== "habit",
                         )
                       }
-                      className={`touch flex w-full items-center justify-between rounded-2xl px-4 text-left ${
-                        item.completed
-                          ? "bg-[var(--sage)] text-white"
-                          : "border border-[var(--line)] bg-white"
-                      }`}
+                      className="set-toggle"
                     >
                       <span>
                         {unit === "habit"
@@ -258,7 +290,7 @@ export function WorkoutRunner({
                   ))}
                 </div>
 
-                <label className="mt-3 block text-sm">
+                <label style={{ display: "block", marginTop: 12, fontSize: 14 }}>
                   Exercise notes
                   <input
                     value={exerciseNotes[exerciseId] ?? ""}
@@ -269,7 +301,7 @@ export function WorkoutRunner({
                       }))
                     }
                     onBlur={() => void persist()}
-                    className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-3"
+                    className="field"
                     placeholder="How it felt, range, or a cue that helped"
                   />
                 </label>
@@ -278,14 +310,14 @@ export function WorkoutRunner({
           })}
         </div>
 
-        <label className="mt-4 block text-sm font-medium">
+        <label style={{ display: "block", marginTop: 16, fontSize: 14, fontWeight: 600 }}>
           Session notes
           <textarea
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             onBlur={() => void persist()}
             rows={3}
-            className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-3"
+            className="area"
           />
         </label>
 
@@ -293,41 +325,48 @@ export function WorkoutRunner({
           type="button"
           disabled={busy}
           onClick={() => setFinishing(true)}
-          className="touch mt-5 w-full rounded-2xl bg-[var(--ink)] px-4 font-medium text-white"
+          className="btn-ink"
+          style={{ marginTop: 18 }}
         >
           Finish session
         </button>
       </div>
 
       {restLeft != null ? (
-        <div className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--line)] bg-[var(--card)] px-4 py-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
-          <div className="mx-auto max-w-[720px]">
-            <div className="mb-3 flex items-end justify-between">
-              <p className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">
-                Rest
+        <div
+          className="rest-dock"
+          style={{
+            position: "fixed",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 50,
+            padding: "16px 16px calc(16px + var(--safe-bottom))",
+          }}
+        >
+          <div style={{ width: "min(760px, 100%)", margin: "0 auto" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", marginBottom: 12 }}>
+              <p className="kicker">Rest</p>
+              <p className="display tabular" style={{ margin: 0, fontSize: "2.6rem", lineHeight: 1 }}>
+                {restLeft}s
               </p>
-              <p className="display text-4xl leading-none">{restLeft}s</p>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
               <button
                 type="button"
-                className="touch rounded-2xl border border-[var(--line)]"
+                className="btn-ghost"
                 onClick={() => setRestLeft((value) => Math.max(0, (value ?? 0) - 15))}
               >
                 −15s
               </button>
               <button
                 type="button"
-                className="touch rounded-2xl border border-[var(--line)]"
+                className="btn-ghost"
                 onClick={() => setRestLeft((value) => (value ?? 0) + 15)}
               >
                 +15s
               </button>
-              <button
-                type="button"
-                className="touch rounded-2xl bg-[var(--sage)] text-white"
-                onClick={() => setRestLeft(null)}
-              >
+              <button type="button" className="btn-primary" onClick={() => setRestLeft(null)}>
                 Skip
               </button>
             </div>
@@ -336,54 +375,54 @@ export function WorkoutRunner({
       ) : null}
 
       {finishing ? (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/30 p-4 sm:items-center sm:justify-center">
-          <div className="card w-full max-w-md p-5">
-            <h2 className="display text-2xl">Safety & symptom check</h2>
-            <p className="mt-2 text-sm text-[var(--muted)]">
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 50,
+            display: "flex",
+            alignItems: "flex-end",
+            background: "rgba(0,0,0,0.55)",
+            padding: "16px 16px calc(16px + var(--safe-bottom))",
+          }}
+        >
+          <div className="glass" style={{ width: "100%", maxWidth: 440, margin: "0 auto", padding: 18 }}>
+            <h2 className="display" style={{ margin: 0, fontSize: "2rem" }}>
+              Safety & symptom check
+            </h2>
+            <p className="lede">
               How did the joints and nerves feel? If anything tingled or popped, stop that
               drill and keep the next session smaller.
             </p>
-            <div className="mt-4 space-y-2">
+            <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
               {SAFETY.map((option) => (
                 <button
                   key={option.id}
                   type="button"
                   onClick={() => setSafety(option.id)}
-                  className={`w-full rounded-2xl px-4 py-3 text-left ${
-                    safety === option.id
-                      ? "bg-[var(--sage)] text-white"
-                      : "border border-[var(--line)] bg-white"
-                  }`}
+                  className="set-toggle"
+                  data-done={safety === option.id ? "true" : "false"}
+                  style={{ minHeight: 72, alignItems: "flex-start", paddingTop: 14, paddingBottom: 14, flexDirection: "column" }}
                 >
-                  <span className="block font-medium">{option.label}</span>
-                  <span
-                    className={`mt-1 block text-sm ${
-                      safety === option.id ? "text-white/80" : "text-[var(--muted)]"
-                    }`}
-                  >
-                    {option.hint}
-                  </span>
+                  <span>{option.label}</span>
+                  <span style={{ fontWeight: 400, opacity: 0.82, fontSize: 13 }}>{option.hint}</span>
                 </button>
               ))}
             </div>
             {safety === "tingling_or_pop" ? (
-              <p className="mt-3 rounded-2xl bg-[var(--clay-soft)] px-3 py-3 text-sm text-[var(--clay)]">
+              <p className="banner banner-error" style={{ marginTop: 12, marginBottom: 0 }}>
                 Stop any drill that caused tingling or a joint pop. Next time, shrink the
                 range and keep a micro-bend in the joint.
               </p>
             ) : null}
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                className="touch rounded-2xl border border-[var(--line)]"
-                onClick={() => setFinishing(false)}
-              >
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 14 }}>
+              <button type="button" className="btn-ghost" onClick={() => setFinishing(false)}>
                 Back
               </button>
               <button
                 type="button"
                 disabled={busy}
-                className="touch rounded-2xl bg-[var(--sage)] text-white"
+                className="btn-primary"
                 onClick={() =>
                   void persist().then(() =>
                     onComplete({ sessionId: session.id, safety, notes }),

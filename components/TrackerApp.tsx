@@ -34,6 +34,10 @@ export function TrackerApp() {
       });
   }, []);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0 });
+  }, [tab, activeSessionId]);
+
   const activeSession = useMemo(
     () => state?.sessions.find((session) => session.id === activeSessionId) ?? null,
     [state, activeSessionId],
@@ -66,10 +70,10 @@ export function TrackerApp() {
   if (!state) {
     return (
       <div className="app-shell items-center justify-center px-6">
-        <p className="display text-3xl">Stability Log</p>
-        <p className="mt-3 text-[var(--muted)]">
-          {error ?? "Loading your training log…"}
+        <p className="display" style={{ fontSize: "2.4rem" }}>
+          Stability Log
         </p>
+        <p className="lede">{error ?? "Loading your training log…"}</p>
       </div>
     );
   }
@@ -78,16 +82,12 @@ export function TrackerApp() {
     <div className="app-shell">
       <main className="app-main" aria-hidden={activeSession ? true : undefined}>
         {state.viewer.simulated ? (
-          <p className="mb-4 rounded-2xl bg-[var(--sage-soft)] px-4 py-3 text-sm text-[var(--sage-2)]">
+          <p className="banner">
             Local preview is using a simulated viewer. Published sign-in will attach this
             log to your account.
           </p>
         ) : null}
-        {error ? (
-          <p className="mb-4 rounded-2xl bg-[var(--clay-soft)] px-4 py-3 text-sm text-[var(--clay)]">
-            {error}
-          </p>
-        ) : null}
+        {error ? <p className="banner banner-error">{error}</p> : null}
 
         {tab === "today" ? (
           <TodayView
@@ -133,11 +133,8 @@ export function TrackerApp() {
             <button
               key={item.id}
               type="button"
-              className={`touch rounded-2xl text-sm font-medium ${
-                tab === item.id
-                  ? "bg-[var(--sage)] text-white"
-                  : "bg-transparent text-[var(--muted)]"
-              }`}
+              className="tab"
+              aria-current={tab === item.id ? "page" : undefined}
               onClick={() => setTab(item.id)}
             >
               {item.label}
