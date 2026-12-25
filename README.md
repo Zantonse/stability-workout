@@ -4,6 +4,7 @@ A mobile-first personal training log for anterior pelvic tilt and hypermobility-
 
 ## What it tracks
 
+- Today uses a compact session selector for Phase 1, Phase 2, and Daily GOATA Recode
 - Phase 1: Daily APT and scapula/neck stability
 - Phase 2: Structural strength, 2–3 times a week, with editable load
 - Daily GOATA Recode: 2–3 minutes of supported child rockers and a back-chain stance hold
