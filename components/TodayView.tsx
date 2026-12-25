@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { GOATA_SAFETY, GOATA_SLUG } from "@/lib/defaults";
 import { formatLongDate, formatShortDate } from "@/lib/dates";
 import {
   aptStreak,
@@ -28,6 +29,7 @@ type Props = {
 function routineImage(slug: string) {
   if (slug === "scapula-neck") return "/images/scapula-wall.jpg";
   if (slug === "daily-apt") return "/images/apt-floor.jpg";
+  if (slug === GOATA_SLUG) return "/images/progress-still.jpg";
   return "/images/runner-studio.jpg";
 }
 
@@ -43,7 +45,12 @@ export function TodayView({
   const routines = state.routines.filter((routine) => !routine.archived);
   const phase1 = routines.filter((routine) => routine.phase === 1);
   const phase2 = routines.filter((routine) => routine.phase === 2);
-  const custom = routines.filter((routine) => routine.phase === 0);
+  const goata = routines.filter(
+    (routine) => routine.phase === 3 || routine.slug === GOATA_SLUG,
+  );
+  const custom = routines.filter(
+    (routine) => routine.phase === 0 && routine.slug !== GOATA_SLUG,
+  );
   const apt = routines.find((routine) => routine.slug === "daily-apt") ?? routines[0];
   const weekly = weeklyCompletion(state, routines);
   const streak = aptStreak(state, apt?.id);
@@ -115,6 +122,28 @@ export function TodayView({
           onStart={onStart}
         />
       ))}
+
+      {goata.length > 0 ? (
+        <>
+          <PhaseHeading
+            kicker="Daily"
+            title="GOATA Recode"
+            note="2–3 minutes of supported groundwork. Keep it easy enough to repeat every day."
+          />
+          <p className="banner" style={{ marginTop: 0 }}>
+            {GOATA_SAFETY}
+          </p>
+          {goata.map((routine) => (
+            <RoutineCard
+              key={routine.id}
+              routine={routine}
+              state={state}
+              busy={busy}
+              onStart={onStart}
+            />
+          ))}
+        </>
+      ) : null}
 
       {custom.length > 0 ? (
         <>
@@ -235,7 +264,13 @@ function RoutineCard({
       ? scapulaRecommendation(state, routine)
       : session?.completed
         ? { label: "Completed today", ready: false }
-        : { label: "Daily · about 10 minutes", ready: true };
+        : {
+            label:
+              routine.slug === GOATA_SLUG
+                ? "Daily · about 2–3 minutes"
+                : "Daily · about 10 minutes",
+            ready: true,
+          };
   const doneSets = session?.items.filter((item) => item.completed).length ?? 0;
   const totalSets = session?.items.length ?? 0;
 
@@ -246,12 +281,15 @@ function RoutineCard({
         <div className="scrim" />
         <div className="media-copy">
           <p className="kicker">
-            {routine.phase === 2
-              ? "Phase 2"
-              : routine.phase === 1
-                ? "Phase 1"
-                : "Custom"}{" "}
-            · {routine.cadence === "daily" ? "Daily" : "2–3× / week"} · {routine.durationMin} min
+            {routine.slug === GOATA_SLUG
+              ? "Daily GOATA"
+              : routine.phase === 2
+                ? "Phase 2"
+                : routine.phase === 1
+                  ? "Phase 1"
+                  : "Custom"}{" "}
+            · {routine.cadence === "daily" ? "Daily" : "2–3× / week"} ·{" "}
+            {routine.slug === GOATA_SLUG ? "2–3" : routine.durationMin} min
           </p>
           <h2 className="display" style={{ margin: "8px 0 0", fontSize: "2.15rem", lineHeight: 0.95 }}>
             {routine.name}

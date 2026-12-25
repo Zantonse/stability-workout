@@ -1,0 +1,829 @@
+import type { ReactNode } from "react";
+
+const INK = "#f5f7fb";
+const MUTED = "#8e9bb3";
+const ACCENT = "#3ee0d0";
+const DIM = "rgba(245, 247, 251, 0.46)";
+
+type DiagramProps = { name: string };
+
+export function DrillDiagram({ name }: DiagramProps) {
+  const render = DIAGRAMS[name] ?? NeutralStance;
+  return (
+    <figure className="drill-diagram" data-drill={DIAGRAMS[name] ? name : "custom"}>
+      {render()}
+    </figure>
+  );
+}
+
+function Frame({
+  label,
+  wide,
+  children,
+}: {
+  label: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <svg
+      viewBox={wide ? "0 0 340 132" : "0 0 168 132"}
+      role="img"
+      aria-label={label}
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <title>{label}</title>
+      {children}
+    </svg>
+  );
+}
+
+function Bone({
+  x1,
+  y1,
+  x2,
+  y2,
+  color = INK,
+  width = 2.4,
+  dash,
+}: {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color?: string;
+  width?: number;
+  dash?: string;
+}) {
+  return (
+    <line
+      x1={x1}
+      y1={y1}
+      x2={x2}
+      y2={y2}
+      stroke={color}
+      strokeWidth={width}
+      strokeDasharray={dash}
+    />
+  );
+}
+
+function Head({ cx, cy, color = INK }: { cx: number; cy: number; color?: string }) {
+  return (
+    <circle
+      cx={cx}
+      cy={cy}
+      r={7}
+      stroke={color}
+      strokeWidth={2.2}
+      fill="rgba(7, 9, 15, 0.28)"
+    />
+  );
+}
+
+function Floor({ x1 = 8, x2 = 160, y = 114 }: { x1?: number; x2?: number; y?: number }) {
+  return <Bone x1={x1} y1={y} x2={x2} y2={y} color={MUTED} width={1.7} />;
+}
+
+function Wall({ x, y1 = 28, y2 = 114 }: { x: number; y1?: number; y2?: number }) {
+  return <Bone x1={x} y1={y1} x2={x} y2={y2} color={MUTED} width={1.7} />;
+}
+
+function Label({ x, y, children }: { x: number; y: number; children: string }) {
+  return (
+    <text
+      x={x}
+      y={y}
+      fill={MUTED}
+      fontSize="9"
+      fontWeight="650"
+      letterSpacing="1.4"
+      stroke="none"
+    >
+      {children}
+    </text>
+  );
+}
+
+function Arrow({
+  x1,
+  y1,
+  x2,
+  y2,
+}: {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}) {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const size = 5.5;
+  const left = angle + Math.PI * 0.82;
+  const right = angle - Math.PI * 0.82;
+  return (
+    <g stroke={ACCENT} fill={ACCENT}>
+      <line x1={x1} y1={y1} x2={x2} y2={y2} strokeWidth={2} />
+      <polygon
+        stroke="none"
+        points={`${x2},${y2} ${x2 + size * Math.cos(left)},${y2 + size * Math.sin(left)} ${x2 + size * Math.cos(right)},${y2 + size * Math.sin(right)}`}
+      />
+    </g>
+  );
+}
+
+function PanelShift({ x, children }: { x: number; children: ReactNode }) {
+  return <g transform={`translate(${x} 0)`}>{children}</g>;
+}
+
+function HamstringBreathing() {
+  return (
+    <Frame
+      wide
+      label="90/90 hamstring tilt breathing. Start with the low back resting, then gently curl the tailbone."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <NinetyPose x={0} curled={false} />
+      <NinetyPose x={172} curled />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function NinetyPose({ x, curled }: { x: number; curled: boolean }) {
+  const hipY = curled ? 86 : 92;
+  return (
+    <PanelShift x={x}>
+      <Floor x1={10} x2={122} />
+      <Wall x={128} y1={34} />
+      <Head cx={30} cy={84} />
+      <Bone x1={38} y1={88} x2={52} y2={90} />
+      <Bone x1={52} y1={90} x2={86} y2={hipY} />
+      <Bone x1={86} y1={hipY} x2={86} y2={56} />
+      <Bone x1={86} y1={56} x2={120} y2={56} />
+      <Bone x1={120} y1={56} x2={128} y2={50} />
+      <Bone x1={52} y1={90} x2={64} y2={102} />
+      {curled ? (
+        <>
+          <path
+            d="M70 96 C78 90, 86 88, 94 94"
+            stroke={ACCENT}
+            strokeWidth={2}
+          />
+          <Arrow x1={78} y1={104} x2={78} y2={92} />
+        </>
+      ) : (
+        <Bone x1={68} y1={98} x2={90} y2={98} color={ACCENT} width={1.6} dash="3 3" />
+      )}
+    </PanelShift>
+  );
+}
+
+function GluteBridge() {
+  return (
+    <Frame
+      wide
+      label="Posterior-tilt glute bridge. Tuck first, then lift only to a straight line."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <BridgePose x={0} lifted={false} longLever={false} />
+      <BridgePose x={172} lifted longLever={false} />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function LongLeverBridge() {
+  return (
+    <Frame
+      wide
+      label="Long-lever glute bridge. Heels further out, lift only to a straight line."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <BridgePose x={0} lifted={false} longLever />
+      <BridgePose x={172} lifted longLever />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function BridgePose({
+  x,
+  lifted,
+  longLever,
+}: {
+  x: number;
+  lifted: boolean;
+  longLever: boolean;
+}) {
+  const hipY = lifted ? 70 : 94;
+  const kneeX = longLever ? 118 : 108;
+  const kneeY = lifted ? 70 : longLever ? 78 : 72;
+  const ankleX = longLever ? 142 : 112;
+  return (
+    <PanelShift x={x}>
+      <Floor />
+      <Head cx={26} cy={88} />
+      <Bone x1={34} y1={90} x2={46} y2={92} />
+      <Bone x1={46} y1={92} x2={78} y2={hipY} />
+      <Bone x1={78} y1={hipY} x2={kneeX} y2={kneeY} />
+      <Bone x1={kneeX} y1={kneeY} x2={ankleX} y2={114} />
+      <Bone x1={ankleX} y1={114} x2={ankleX + 10} y2={114} />
+      <Bone x1={46} y1={92} x2={58} y2={104} />
+      {lifted ? (
+        <>
+          <Bone x1={46} y1={92} x2={kneeX} y2={kneeY} color={ACCENT} width={1.8} dash="3 3" />
+          <Arrow x1={78} y1={92} x2={78} y2={76} />
+        </>
+      ) : (
+        <Arrow x1={70} y1={86} x2={78} y2={96} />
+      )}
+    </PanelShift>
+  );
+}
+
+function HeelMarches() {
+  return (
+    <Frame
+      wide
+      label="Short-range heel marches. Keep the low back quiet and lift one foot only a couple of inches."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <MarchPose x={0} lifted={false} />
+      <MarchPose x={172} lifted />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function MarchPose({ x, lifted }: { x: number; lifted: boolean }) {
+  return (
+    <PanelShift x={x}>
+      <Floor />
+      <Head cx={26} cy={88} />
+      <Bone x1={34} y1={90} x2={46} y2={92} />
+      <Bone x1={46} y1={92} x2={80} y2={94} />
+      <Bone x1={80} y1={94} x2={102} y2={76} />
+      <Bone x1={102} y1={76} x2={106} y2={114} />
+      <Bone x1={106} y1={114} x2={116} y2={114} />
+      <Bone x1={80} y1={94} x2={lifted ? 112 : 120} y2={lifted ? 62 : 76} />
+      <Bone x1={lifted ? 112 : 120} y1={lifted ? 62 : 76} x2={lifted ? 118 : 126} y2={lifted ? 96 : 114} />
+      {lifted ? <Bone x1={118} y1={96} x2={128} y2={96} /> : <Bone x1={126} y1={114} x2={136} y2={114} />}
+      <Bone x1={46} y1={92} x2={58} y2={104} />
+      <Bone x1={58} y1={98} x2={84} y2={98} color={ACCENT} width={1.7} dash="3 3" />
+      {lifted ? <Arrow x1={138} y1={112} x2={138} y2={94} /> : null}
+    </PanelShift>
+  );
+}
+
+function SoftKneeCheck() {
+  return (
+    <Frame label="Standing soft-knee check. Soften the knees about 5 percent so the pelvis can settle.">
+      <Floor x1={28} x2={140} />
+      <Head cx={78} cy={28} />
+      <Bone x1={78} y1={35} x2={78} y2={46} />
+      <Bone x1={78} y1={46} x2={78} y2={70} />
+      <Bone x1={78} y1={70} x2={84} y2={92} />
+      <Bone x1={84} y1={92} x2={78} y2={114} />
+      <Bone x1={78} y1={50} x2={64} y2={74} />
+      <Bone x1={78} y1={50} x2={94} y2={72} />
+      <Bone x1={78} y1={114} x2={92} y2={114} />
+      <path d="M76 86 C82 90, 86 94, 84 100" stroke={ACCENT} strokeWidth={2} />
+      <Arrow x1={104} y1={92} x2={90} y2={92} />
+      <Bone x1={70} y1={68} x2={88} y2={68} color={ACCENT} width={1.7} dash="3 3" />
+    </Frame>
+  );
+}
+
+function ChinNods() {
+  return (
+    <Frame
+      wide
+      label="Gentle supine chin nods. A tiny yes nod, head stays on the towel, no neck extension."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <ChinPose x={0} nodded={false} />
+      <ChinPose x={172} nodded />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function ChinPose({ x, nodded }: { x: number; nodded: boolean }) {
+  return (
+    <PanelShift x={x}>
+      <Floor />
+      <rect
+        x={20}
+        y={98}
+        width={30}
+        height={8}
+        rx={2}
+        stroke={MUTED}
+        strokeWidth={1.5}
+      />
+      {nodded ? <circle cx={34} cy={84} r={7} stroke={DIM} strokeWidth={1.6} strokeDasharray="3 3" /> : null}
+      <Head cx={nodded ? 38 : 34} cy={nodded ? 88 : 84} />
+      <Bone x1={nodded ? 44 : 42} y1={nodded ? 92 : 88} x2={58} y2={92} />
+      <Bone x1={58} y1={92} x2={108} y2={94} />
+      <Bone x1={108} y1={94} x2={124} y2={78} />
+      <Bone x1={124} y1={78} x2={128} y2={114} />
+      <Bone x1={58} y1={92} x2={70} y2={104} />
+      {nodded ? (
+        <>
+          <Bone x1={38} y1={94} x2={46} y2={98} color={ACCENT} width={2.1} />
+          <Arrow x1={52} y1={72} x2={44} y2={82} />
+        </>
+      ) : (
+        <Bone x1={34} y1={78} x2={34} y2={72} color={DIM} width={1.6} />
+      )}
+    </PanelShift>
+  );
+}
+
+function ScapulaPushUps() {
+  return (
+    <Frame
+      wide
+      label="Incline scapula push-ups. Elbows stay softly bent while the shoulder blades glide."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <PushPose x={0} squeezed={false} />
+      <PushPose x={172} squeezed />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function PushPose({ x, squeezed }: { x: number; squeezed: boolean }) {
+  const shoulderX = squeezed ? 74 : 70;
+  const shoulderY = squeezed ? 62 : 68;
+  const elbowX = squeezed ? 96 : 92;
+  const elbowY = squeezed ? 74 : 80;
+  return (
+    <PanelShift x={x}>
+      <Floor x1={8} x2={64} />
+      <Bone x1={108} y1={78} x2={158} y2={78} color={MUTED} width={1.7} />
+      <Bone x1={116} y1={78} x2={116} y2={114} color={MUTED} width={1.7} />
+      <Bone x1={150} y1={78} x2={150} y2={114} color={MUTED} width={1.7} />
+      <Head cx={squeezed ? 86 : 82} cy={squeezed ? 40 : 46} />
+      <Bone x1={squeezed ? 82 : 78} y1={squeezed ? 46 : 52} x2={shoulderX} y2={shoulderY} />
+      <Bone x1={shoulderX} y1={shoulderY} x2={46} y2={92} />
+      <Bone x1={46} y1={92} x2={30} y2={114} />
+      <Bone x1={30} y1={114} x2={42} y2={114} />
+      <Bone x1={shoulderX} y1={shoulderY} x2={elbowX} y2={elbowY} />
+      <Bone x1={elbowX} y1={elbowY} x2={114} y2={78} />
+      <path
+        d={squeezed ? "M64 58 C70 52, 78 52, 84 58" : "M60 64 C66 70, 74 72, 80 66"}
+        stroke={ACCENT}
+        strokeWidth={2}
+      />
+      {squeezed ? <Arrow x1={88} y1={52} x2={78} y2={58} /> : null}
+    </PanelShift>
+  );
+}
+
+function WallSlides() {
+  return (
+    <Frame
+      wide
+      label="Wall slides with a front press. Slide up only through a relaxed range, neck long."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <SlidePose x={0} raised={false} />
+      <SlidePose x={172} raised />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function SlidePose({ x, raised }: { x: number; raised: boolean }) {
+  const elbowY = raised ? 58 : 68;
+  const handY = raised ? 40 : 52;
+  return (
+    <PanelShift x={x}>
+      <Floor x1={24} x2={150} />
+      <Wall x={136} y1={20} />
+      <Head cx={76} cy={30} />
+      <Bone x1={76} y1={37} x2={76} y2={48} />
+      <Bone x1={76} y1={48} x2={78} y2={78} />
+      <Bone x1={78} y1={78} x2={74} y2={96} />
+      <Bone x1={74} y1={96} x2={78} y2={114} />
+      <Bone x1={78} y1={114} x2={92} y2={114} />
+      <Bone x1={76} y1={52} x2={102} y2={elbowY} />
+      <Bone x1={102} y1={elbowY} x2={132} y2={handY + 8} />
+      <Bone x1={132} y1={handY + 8} x2={132} y2={handY} />
+      <Bone x1={76} y1={52} x2={98} y2={elbowY + 8} color={DIM} width={2} />
+      <Bone x1={98} y1={elbowY + 8} x2={128} y2={handY + 14} color={DIM} width={2} />
+      {raised ? <Arrow x1={148} y1={68} x2={148} y2={36} /> : null}
+      <Bone x1={68} y1={46} x2={84} y2={46} color={ACCENT} width={1.6} dash="3 3" />
+    </PanelShift>
+  );
+}
+
+function RomanianDeadlift() {
+  return (
+    <Frame
+      wide
+      label="Soft-knee Romanian deadlift. Hips travel back, knees stay softly unlocked, spine neutral."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <RdlPose x={0} hinged={false} />
+      <RdlPose x={172} hinged />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function RdlPose({ x, hinged }: { x: number; hinged: boolean }) {
+  return (
+    <PanelShift x={x}>
+      <Floor x1={28} x2={148} />
+      {hinged ? (
+        <>
+          <Head cx={108} cy={40} />
+          <Bone x1={102} y1={46} x2={96} y2={54} />
+          <Bone x1={96} y1={54} x2={70} y2={72} />
+          <Bone x1={70} y1={72} x2={78} y2={94} />
+          <Bone x1={78} y1={94} x2={74} y2={114} />
+          <Bone x1={74} y1={114} x2={90} y2={114} />
+          <Bone x1={96} y1={54} x2={92} y2={78} />
+          <Bone x1={92} y1={78} x2={90} y2={96} />
+          <rect x={84} y={96} width={12} height={8} rx={1.5} stroke={INK} strokeWidth={1.8} />
+          <Arrow x1={58} y1={72} x2={70} y2={72} />
+          <path d="M72 88 C78 92, 80 96, 78 102" stroke={ACCENT} strokeWidth={2} />
+        </>
+      ) : (
+        <>
+          <Head cx={84} cy={28} />
+          <Bone x1={84} y1={35} x2={84} y2={46} />
+          <Bone x1={84} y1={46} x2={84} y2={72} />
+          <Bone x1={84} y1={72} x2={92} y2={92} />
+          <Bone x1={92} y1={92} x2={84} y2={114} />
+          <Bone x1={84} y1={114} x2={98} y2={114} />
+          <Bone x1={84} y1={50} x2={78} y2={78} />
+          <Bone x1={78} y1={78} x2={76} y2={96} />
+          <rect x={70} y={96} width={12} height={8} rx={1.5} stroke={INK} strokeWidth={1.8} />
+          <path d="M84 86 C92 90, 94 96, 90 104" stroke={ACCENT} strokeWidth={2} />
+        </>
+      )}
+    </PanelShift>
+  );
+}
+
+function SplitSquat() {
+  return (
+    <Frame
+      wide
+      label="Supported mid-range split squat. Hold a bench and stay out of the end range."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <SplitPose x={0} lowered={false} />
+      <SplitPose x={172} lowered />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function SplitPose({ x, lowered }: { x: number; lowered: boolean }) {
+  const hipY = lowered ? 78 : 68;
+  const shoulderY = lowered ? 52 : 44;
+  return (
+    <PanelShift x={x}>
+      <Floor x1={16} x2={156} />
+      <Bone x1={18} y1={70} x2={46} y2={70} color={MUTED} width={1.7} />
+      <Bone x1={22} y1={70} x2={22} y2={114} color={MUTED} width={1.7} />
+      <Bone x1={42} y1={70} x2={42} y2={114} color={MUTED} width={1.7} />
+      <Head cx={78} cy={shoulderY - 16} />
+      <Bone x1={78} y1={shoulderY - 9} x2={78} y2={shoulderY} />
+      <Bone x1={78} y1={shoulderY} x2={80} y2={hipY} />
+      <Bone x1={78} y1={shoulderY + 4} x2={46} y2={66} />
+      <Bone x1={80} y1={hipY} x2={108} y2={lowered ? 96 : 90} />
+      <Bone x1={108} y1={lowered ? 96 : 90} x2={112} y2={114} />
+      <Bone x1={80} y1={hipY} x2={58} y2={lowered ? 98 : 92} />
+      <Bone x1={58} y1={lowered ? 98 : 92} x2={48} y2={114} />
+      <Bone x1={112} y1={114} x2={124} y2={114} />
+      {lowered ? (
+        <Bone x1={96} y1={108} x2={120} y2={108} color={ACCENT} width={1.7} dash="3 3" />
+      ) : (
+        <path d="M104 86 C110 90, 112 94, 110 100" stroke={ACCENT} strokeWidth={2} />
+      )}
+    </PanelShift>
+  );
+}
+
+function PallofPress() {
+  return (
+    <Frame
+      wide
+      label="Pallof press. Soft knees, ribs stacked, press the band out without twisting."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <PallofPose x={0} pressed={false} />
+      <PallofPose x={172} pressed />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function PallofPose({ x, pressed }: { x: number; pressed: boolean }) {
+  const handX = pressed ? 118 : 92;
+  const handY = pressed ? 52 : 56;
+  return (
+    <PanelShift x={x}>
+      <Floor x1={24} x2={150} />
+      <Wall x={28} y1={36} />
+      <Head cx={78} cy={28} />
+      <Bone x1={78} y1={35} x2={78} y2={46} />
+      <Bone x1={78} y1={46} x2={78} y2={72} />
+      <Bone x1={78} y1={72} x2={74} y2={94} />
+      <Bone x1={74} y1={94} x2={78} y2={114} />
+      <Bone x1={78} y1={114} x2={92} y2={114} />
+      <Bone x1={78} y1={50} x2={pressed ? 100 : 88} y2={handY} />
+      <Bone x1={pressed ? 100 : 88} y1={handY} x2={handX} y2={handY} />
+      <Bone x1={28} y1={52} x2={handX} y2={handY} color={ACCENT} width={1.6} dash="4 3" />
+      <Bone x1={70} y1={58} x2={86} y2={58} color={ACCENT} width={1.7} />
+      <Bone x1={70} y1={70} x2={86} y2={70} color={ACCENT} width={1.7} />
+      {pressed ? <Arrow x1={100} y1={40} x2={118} y2={40} /> : null}
+    </PanelShift>
+  );
+}
+
+function BandRow() {
+  return (
+    <Frame
+      wide
+      label="Controlled row. Elbows travel toward the hips, neck long, shoulders relaxed."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <RowPose x={0} pulled={false} />
+      <RowPose x={172} pulled />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function RowPose({ x, pulled }: { x: number; pulled: boolean }) {
+  return (
+    <PanelShift x={x}>
+      <Floor x1={24} x2={150} />
+      <Head cx={104} cy={38} />
+      <Bone x1={98} y1={44} x2={92} y2={52} />
+      <Bone x1={92} y1={52} x2={70} y2={70} />
+      <Bone x1={70} y1={70} x2={76} y2={94} />
+      <Bone x1={76} y1={94} x2={72} y2={114} />
+      <Bone x1={72} y1={114} x2={88} y2={114} />
+      {pulled ? (
+        <>
+          <Bone x1={92} y1={52} x2={74} y2={62} />
+          <Bone x1={74} y1={62} x2={82} y2={74} />
+          <rect x={76} y={72} width={10} height={7} rx={1.5} stroke={INK} strokeWidth={1.7} />
+          <Arrow x1={100} y1={78} x2={84} y2={68} />
+        </>
+      ) : (
+        <>
+          <Bone x1={92} y1={52} x2={102} y2={74} />
+          <Bone x1={102} y1={74} x2={108} y2={92} />
+          <rect x={102} y={92} width={10} height={7} rx={1.5} stroke={INK} strokeWidth={1.7} />
+        </>
+      )}
+      <Bone x1={96} y1={42} x2={112} y2={40} color={ACCENT} width={1.6} dash="3 3" />
+    </PanelShift>
+  );
+}
+
+function ChildRockers() {
+  return (
+    <Frame
+      wide
+      label="Supported GOATA child rockers. Hands stay on the floor, then hips rock slowly back while remaining behind the ribcage."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <RockerPose x={0} rocked={false} />
+      <RockerPose x={172} rocked />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function RockerPose({ x, rocked }: { x: number; rocked: boolean }) {
+  const kneeX = 72;
+  const hipX = rocked ? 36 : 54;
+  const hipY = rocked ? 98 : 88;
+  const shoulderX = rocked ? 90 : 84;
+  const shoulderY = rocked ? 70 : 60;
+  const headX = rocked ? 102 : 96;
+  const headY = rocked ? 56 : 46;
+  const elbowX = rocked ? 116 : 112;
+  const elbowY = rocked ? 88 : 84;
+  const handX = rocked ? 140 : 136;
+  return (
+    <PanelShift x={x}>
+      <Floor x1={12} x2={156} />
+      <Bone x1={26} y1={106} x2={38} y2={114} />
+      <Bone x1={38} y1={114} x2={kneeX} y2={114} />
+      <Bone x1={32} y1={108} x2={44} y2={114} color={DIM} width={2} />
+      <Bone x1={44} y1={114} x2={78} y2={114} color={DIM} width={2} />
+      <Bone x1={kneeX} y1={114} x2={hipX} y2={hipY} />
+      <Bone x1={hipX} y1={hipY} x2={shoulderX} y2={shoulderY} />
+      <Bone x1={shoulderX} y1={shoulderY} x2={headX} y2={headY + 8} />
+      <Head cx={headX} cy={headY} />
+      <Bone x1={shoulderX} y1={shoulderY} x2={elbowX} y2={elbowY} />
+      <Bone x1={elbowX} y1={elbowY} x2={handX} y2={114} />
+      <Bone x1={handX} y1={114} x2={handX + 12} y2={114} />
+      <Bone
+        x1={shoulderX - 4}
+        y1={shoulderY + 4}
+        x2={elbowX - 10}
+        y2={elbowY + 2}
+        color={DIM}
+        width={2}
+      />
+      {rocked ? (
+        <>
+          <Bone x1={54} y1={88} x2={36} y2={98} color={DIM} width={1.8} dash="3 3" />
+          <Arrow x1={52} y1={84} x2={34} y2={98} />
+          <Bone x1={82} y1={74} x2={42} y2={94} color={ACCENT} width={1.7} dash="3 3" />
+        </>
+      ) : (
+        <Bone x1={62} y1={80} x2={86} y2={64} color={ACCENT} width={1.7} dash="3 3" />
+      )}
+    </PanelShift>
+  );
+}
+
+function StanceHold() {
+  return (
+    <Frame
+      wide
+      label="Standing back-chain stance hold. Soft knees, weight on the outside edge of the foot, slight hip hinge, tall neck."
+    >
+      <Label x={12} y={16}>
+        LEFT
+      </Label>
+      <Label x={184} y={16}>
+        RIGHT
+      </Label>
+      <StancePose x={0} side="left" />
+      <StancePose x={172} side="right" />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function StancePose({ x, side }: { x: number; side: "left" | "right" }) {
+  const mirror = side === "right";
+  const headX = mirror ? 96 : 72;
+  const shoulderX = mirror ? 92 : 76;
+  const hipX = mirror ? 78 : 90;
+  const kneeX = mirror ? 86 : 82;
+  const ankleX = mirror ? 80 : 88;
+  const heelX = mirror ? 92 : 76;
+  const toeX = mirror ? 62 : 106;
+  const outerX1 = mirror ? 62 : 96;
+  const outerX2 = mirror ? 74 : 108;
+  return (
+    <PanelShift x={x}>
+      <Floor x1={24} x2={150} />
+      <Head cx={headX} cy={26} />
+      <Bone x1={headX} y1={33} x2={shoulderX} y2={44} />
+      <Bone x1={shoulderX} y1={44} x2={hipX} y2={74} />
+      <Bone x1={hipX} y1={74} x2={kneeX} y2={94} />
+      <Bone x1={kneeX} y1={94} x2={ankleX} y2={114} />
+      <Bone x1={heelX} y1={114} x2={toeX} y2={114} />
+      <Bone x1={shoulderX} y1={48} x2={mirror ? 112 : 56} y2={74} />
+      <Bone x1={shoulderX} y1={48} x2={mirror ? 70 : 98} y2={72} />
+      <path
+        d={
+          mirror
+            ? "M80 88 C88 92, 90 98, 84 104"
+            : "M88 88 C80 92, 78 98, 84 104"
+        }
+        stroke={ACCENT}
+        strokeWidth={2}
+      />
+      <Bone x1={outerX1} y1={117} x2={outerX2} y2={117} color={ACCENT} width={2.4} />
+      <Arrow
+        x1={mirror ? 52 : 118}
+        y1={108}
+        x2={mirror ? 64 : 104}
+        y2={114}
+      />
+      <Bone
+        x1={headX - 10}
+        y1={42}
+        x2={headX + 10}
+        y2={42}
+        color={ACCENT}
+        width={1.6}
+        dash="3 3"
+      />
+      <Bone
+        x1={hipX - 8}
+        y1={70}
+        x2={hipX + 8}
+        y2={70}
+        color={ACCENT}
+        width={1.7}
+        dash="3 3"
+      />
+    </PanelShift>
+  );
+}
+
+function NeutralStance() {
+  return (
+    <Frame label="Neutral stance. Soft knees, ribs stacked over the pelvis, neck long.">
+      <Floor x1={28} x2={140} />
+      <Head cx={84} cy={28} />
+      <Bone x1={84} y1={35} x2={84} y2={46} />
+      <Bone x1={84} y1={46} x2={84} y2={72} />
+      <Bone x1={84} y1={72} x2={88} y2={94} />
+      <Bone x1={88} y1={94} x2={84} y2={114} />
+      <Bone x1={84} y1={114} x2={98} y2={114} />
+      <Bone x1={84} y1={50} x2={68} y2={74} />
+      <Bone x1={84} y1={50} x2={100} y2={74} />
+      <Bone x1={76} y1={56} x2={92} y2={56} color={ACCENT} width={1.7} />
+      <Bone x1={76} y1={70} x2={92} y2={70} color={ACCENT} width={1.7} />
+      <path d="M82 88 C88 92, 90 96, 88 102" stroke={ACCENT} strokeWidth={2} />
+    </Frame>
+  );
+}
+
+const DIAGRAMS: Record<string, () => ReactNode> = {
+  "90/90 Hamstring Tilt Breathing": HamstringBreathing,
+  "Posterior-Tilt Glute Bridges": GluteBridge,
+  "Short-Range Heel Marches": HeelMarches,
+  "Standing Soft-Knee Check": SoftKneeCheck,
+  "Gentle Supine Chin Nods": ChinNods,
+  "Incline Scapula Push-Ups": ScapulaPushUps,
+  "Wall Slides with Front Press": WallSlides,
+  "Soft-Knee Romanian Deadlift": RomanianDeadlift,
+  "Supported Mid-Range Split Squat": SplitSquat,
+  "Pallof Press (Anti-Rotation Core)": PallofPress,
+  "Controlled Dumbbell or Band Row": BandRow,
+  "Long-Lever Glute Bridge (or Hamstring Walkout)": LongLeverBridge,
+  "Supported GOATA Child Rockers": ChildRockers,
+  "Standing Back-Chain Stance Hold": StanceHold,
+};

@@ -429,6 +429,48 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: white;
 }
 
+.runner-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.runner-switch-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.runner-switch-btn[aria-selected="true"] {
+  background: linear-gradient(180deg, #7c74ff, #635bff);
+  border-color: transparent;
+  color: white;
+}
+
+.drill-diagram {
+  margin: 12px 0 0;
+  padding: 8px 8px 4px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+
+.drill-diagram svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 196px;
+  margin: 0 auto;
+}
+
 .set-pills {
   margin-top: 12px;
   display: flex;

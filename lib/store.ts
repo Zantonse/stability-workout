@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql, withTransaction } from "./db";
-import { DEFAULT_ROUTINES, PHASE2_SLUG } from "./defaults";
+import { DEFAULT_ROUTINES, GOATA_SLUG, PHASE2_SLUG } from "./defaults";
 import type {
   AppState,
   BackupPayload,
@@ -145,6 +145,7 @@ function asIso(value: string | Date | null): string | null {
 }
 
 function asPhase(value: number): RoutinePhase {
+  if (value === 3) return 3;
   if (value === 2) return 2;
   if (value === 1) return 1;
   return 0;
@@ -264,26 +265,15 @@ export async function ensureSeeded(ownerKey: string, today: string, displayName:
   });
 }
 
-export async function ensureCatalog(ownerKey: string) {
-  await sql(
-    `update routines set phase = 1
-     where owner_key = $1 and slug in ('daily-apt', 'scapula-neck') and phase <> 1`,
-    [ownerKey],
-  );
-  await sql(
-    `update routines set phase = 2
-     where owner_key = $1 and slug = $2 and phase <> 2`,
-    [ownerKey, PHASE2_SLUG],
-  );
-
+async function ensureCatalogRoutine(ownerKey: string, slug: string) {
   const existing = await sql<{ id: string }>(
     "select id from routines where owner_key = $1 and slug = $2",
-    [ownerKey, PHASE2_SLUG],
+    [ownerKey, slug],
   );
   if (existing.length > 0) return;
 
-  const phase2 = DEFAULT_ROUTINES.find((routine) => routine.slug === PHASE2_SLUG);
-  if (!phase2) return;
+  const routine = DEFAULT_ROUTINES.find((item) => item.slug === slug);
+  if (!routine) return;
 
   const count = await sql<{ n: string | number }>(
     "select count(*)::int as n from routines where owner_key = $1",
@@ -294,7 +284,7 @@ export async function ensureCatalog(ownerKey: string) {
     await withTransaction(async (query) => {
       const again = await query<{ id: string }>(
         "select id from routines where owner_key = $1 and slug = $2",
-        [ownerKey, PHASE2_SLUG],
+        [ownerKey, slug],
       );
       if (again.length > 0) return;
       const routineId = randomUUID();
@@ -305,17 +295,17 @@ export async function ensureCatalog(ownerKey: string) {
         [
           routineId,
           ownerKey,
-          phase2.slug,
-          phase2.name,
-          phase2.description,
-          phase2.cadence,
-          phase2.weeklyTarget,
-          phase2.durationMin,
-          phase2.phase,
+          routine.slug,
+          routine.name,
+          routine.description,
+          routine.cadence,
+          routine.weeklyTarget,
+          routine.durationMin,
+          routine.phase,
           Number(count[0]?.n ?? 0),
         ],
       );
-      for (const [exerciseIndex, exercise] of phase2.exercises.entries()) {
+      for (const [exerciseIndex, exercise] of routine.exercises.entries()) {
         await query(
           `insert into exercises
             (id, owner_key, routine_id, name, cue, sets, reps, rep_max, hold_seconds, unit, per_side, tracks_load, load_value, load_unit, sort_order)
@@ -343,10 +333,31 @@ export async function ensureCatalog(ownerKey: string) {
   } catch (error) {
     const raced = await sql<{ id: string }>(
       "select id from routines where owner_key = $1 and slug = $2",
-      [ownerKey, PHASE2_SLUG],
+      [ownerKey, slug],
     );
     if (raced.length === 0) throw error;
   }
+}
+
+export async function ensureCatalog(ownerKey: string) {
+  await sql(
+    `update routines set phase = 1
+     where owner_key = $1 and slug in ('daily-apt', 'scapula-neck') and phase <> 1`,
+    [ownerKey],
+  );
+  await sql(
+    `update routines set phase = 2
+     where owner_key = $1 and slug = $2 and phase <> 2`,
+    [ownerKey, PHASE2_SLUG],
+  );
+  await sql(
+    `update routines set phase = 3
+     where owner_key = $1 and slug = $2 and phase <> 3`,
+    [ownerKey, GOATA_SLUG],
+  );
+
+  await ensureCatalogRoutine(ownerKey, PHASE2_SLUG);
+  await ensureCatalogRoutine(ownerKey, GOATA_SLUG);
 }
 
 export async function loadState(

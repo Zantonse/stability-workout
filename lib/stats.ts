@@ -146,8 +146,13 @@ export function prescriptionLabel(exercise: {
   repMax: number | null;
   unit: string;
   perSide: boolean;
+  holdSeconds?: number;
 }) {
   if (exercise.unit === "habit") return "habit";
+  if (exercise.unit === "hold") {
+    const hold = exercise.holdSeconds ? `${exercise.holdSeconds}s` : `${exercise.reps}s`;
+    return `${exercise.sets} × ${hold}${exercise.perSide ? "/side" : ""}`;
+  }
   const reps =
     exercise.repMax && exercise.repMax !== exercise.reps
       ? `${exercise.reps}–${exercise.repMax}`
