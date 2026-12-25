@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
+import { DrillDiagram } from "@/components/DrillDiagram";
+import { GOATA_SAFETY, GOATA_SLUG } from "@/lib/defaults";
 import { unitLabel } from "@/lib/stats";
-import type { AppState, SafetyStatus, Session, SessionItem } from "@/lib/types";
+import type { AppState, Routine, SafetyStatus, Session, SessionItem } from "@/lib/types";
 
 type Props = {
   state: AppState;
@@ -12,6 +14,7 @@ type Props = {
   onClose: () => void;
   onSave: (payload: Record<string, unknown>) => Promise<unknown>;
   onComplete: (payload: Record<string, unknown>) => Promise<void>;
+  onSwitch: (routineId: string, date: string) => Promise<void>;
 };
 
 function groupSetItems(items: SessionItem[]) {
@@ -22,6 +25,25 @@ function groupSetItems(items: SessionItem[]) {
     else groups.push([item]);
   }
   return groups;
+}
+
+function runnerSwitcher(routines: Routine[]) {
+  return routines.filter(
+    (item) =>
+      !item.archived &&
+      (item.phase === 1 ||
+        item.phase === 2 ||
+        item.phase === 3 ||
+        item.slug === GOATA_SLUG),
+  );
+}
+
+function switcherLabel(routine: Routine) {
+  if (routine.slug === "daily-apt") return "APT";
+  if (routine.slug === "scapula-neck") return "Scapula";
+  if (routine.slug === "structural-strength") return "Strength";
+  if (routine.slug === GOATA_SLUG) return "GOATA";
+  return routine.name;
 }
 
 const SAFETY: { id: SafetyStatus; label: string; hint: string }[] = [
@@ -45,6 +67,7 @@ export function WorkoutRunner({
   onClose,
   onSave,
   onComplete,
+  onSwitch,
 }: Props) {
   const routine = state.routines.find((item) => item.id === session.routineId);
   const [items, setItems] = useState<SessionItem[]>(session.items);
@@ -122,7 +145,10 @@ export function WorkoutRunner({
       ? "/images/scapula-wall.jpg"
       : routine?.slug === "daily-apt"
         ? "/images/apt-floor.jpg"
-        : "/images/runner-studio.jpg";
+        : routine?.slug === GOATA_SLUG
+          ? "/images/progress-still.jpg"
+          : "/images/runner-studio.jpg";
+  const switcher = runnerSwitcher(state.routines);
 
   return (
     <div className="runner">
@@ -154,8 +180,30 @@ export function WorkoutRunner({
             </h1>
           </div>
         </section>
+        {switcher.length > 1 ? (
+          <div className="runner-switch" role="tablist" aria-label="Today’s sessions">
+            {switcher.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={item.id === routine?.id}
+                className="runner-switch-btn"
+                disabled={busy}
+                onClick={() => {
+                  if (item.id === routine?.id) return;
+                  void persist().then(() => onSwitch(item.id, session.date));
+                }}
+              >
+                {switcherLabel(item)}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <p className="lede">
-          Mid-range only. Soften locked joints. Skip anything that tingles or pops.
+          {routine?.slug === GOATA_SLUG
+            ? GOATA_SAFETY
+            : "Mid-range only. Soften locked joints. Skip anything that tingles or pops."}
         </p>
 
         <div style={{ marginTop: 18, display: "grid", gap: 14 }}>
@@ -188,6 +236,7 @@ export function WorkoutRunner({
                     </button>
                   ) : null}
                 </div>
+                <DrillDiagram name={exerciseItems[0]?.exerciseName ?? ""} />
                 {openCue === exerciseId ? (
                   <p
                     style={{
@@ -203,7 +252,7 @@ export function WorkoutRunner({
                   </p>
                 ) : null}
 
-                {unit !== "habit" ? (
+                {unit !== "habit" && unit !== "hold" ? (
                   <div
                     style={{
                       marginTop: 14,
@@ -322,6 +371,41 @@ export function WorkoutRunner({
                         />
                       </label>
                     ) : null}
+                  </div>
+                ) : null}
+
+                {unit === "hold" ? (
+                  <div
+                    style={{
+                      marginTop: 14,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <label style={{ color: "var(--muted)", fontSize: 14 }}>
+                      Hold
+                      <input
+                        type="number"
+                        min={0}
+                        max={60}
+                        value={exerciseItems[0]?.holdSeconds ?? 0}
+                        onChange={(event) => {
+                          const holdSeconds = Number(event.target.value);
+                          const next = items.map((item) =>
+                            item.exerciseId === exerciseId
+                              ? { ...item, holdSeconds }
+                              : item,
+                          );
+                          setItems(next);
+                          void persist(next);
+                        }}
+                        className="field"
+                        style={{ width: 72, marginLeft: 8, marginTop: 0, padding: "10px 8px" }}
+                      />
+                    </label>
+                    <span style={{ color: "var(--muted)", fontSize: 14 }}>seconds / side</span>
                   </div>
                 ) : null}
 

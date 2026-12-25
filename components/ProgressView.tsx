@@ -22,6 +22,16 @@ export function ProgressView({ state }: { state: AppState }) {
           session.date <= state.today,
       ).length
     : 0;
+  const goata = routines.find((routine) => routine.slug === "daily-goata");
+  const goataDone = goata
+    ? state.sessions.filter(
+        (session) =>
+          session.completed &&
+          session.routineId === goata.id &&
+          session.date >= weekly.weekStart &&
+          session.date <= state.today,
+      ).length
+    : 0;
   const exercises = routines.flatMap((routine) =>
     routine.exercises
       .filter((exercise) => !exercise.archived)
@@ -99,6 +109,9 @@ export function ProgressView({ state }: { state: AppState }) {
         </div>
         <p className="lede tabular">
           Phase 2 this week · {strengthDone}/{strength?.weeklyTarget ?? 3}
+        </p>
+        <p className="lede tabular">
+          GOATA Recode this week · {goataDone}/{goata?.weeklyTarget ?? 7}
         </p>
         <div style={{ display: "grid", gap: 8 }}>
           {block.weeks.map((week) => (

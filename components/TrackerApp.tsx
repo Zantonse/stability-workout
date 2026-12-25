@@ -178,6 +178,7 @@ export function TrackerApp() {
             await run("/api/sessions", { action: "complete", ...payload });
             setActiveSessionId(null);
           }}
+          onSwitch={openSession}
         />
       ) : null}
     </div>

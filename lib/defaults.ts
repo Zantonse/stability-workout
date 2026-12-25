@@ -25,6 +25,9 @@ export type DefaultRoutine = {
 };
 
 export const PHASE2_SLUG = "structural-strength";
+export const GOATA_SLUG = "daily-goata";
+export const GOATA_SAFETY =
+  "Hypermobility-safe GOATA groundwork — mid-range only. Skip deep passive bow hip stretches and fast single-knee cornering/kickouts; stop immediately if you feel hip popping, pinching, or tingling.";
 
 export const DEFAULT_ROUTINES: DefaultRoutine[] = [
   {
@@ -175,6 +178,37 @@ export const DEFAULT_ROUTINES: DefaultRoutine[] = [
         unit: "reps",
         perSide: false,
         tracksLoad: true,
+      },
+    ],
+  },
+  {
+    slug: GOATA_SLUG,
+    name: "Daily GOATA Recode",
+    description:
+      "2–3 minutes. Hypermobility-safe GOATA groundwork: supported child rockers and a back-chain stance hold. Mid-range only.",
+    cadence: "daily",
+    weeklyTarget: 7,
+    durationMin: 3,
+    phase: 3,
+    exercises: [
+      {
+        name: "Supported GOATA Child Rockers",
+        cue: "Hands out in front on the floor for support, knees aligned, heels slightly out; rock hips slowly back keeping hips behind the ribcage to load the back chain. Stay mid-range; stop if any hip clicks/pops or pinches.",
+        sets: 2,
+        reps: 15,
+        repMax: 20,
+        holdSeconds: 0,
+        unit: "reps",
+        perSide: false,
+      },
+      {
+        name: "Standing Back-Chain Stance Hold",
+        cue: "Soft micro-bent knees (never locked back), weight on the outside edge of the foot (4th–5th toes), slight controlled hip hinge, tall neutral spine and neck.",
+        sets: 2,
+        reps: 1,
+        holdSeconds: 30,
+        unit: "hold",
+        perSide: true,
       },
     ],
   },

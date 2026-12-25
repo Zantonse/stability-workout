@@ -3,7 +3,7 @@ export type ExerciseUnit = "reps" | "breaths" | "hold" | "habit";
 export type SafetyStatus = "pain_free" | "mild_tightness" | "tingling_or_pop";
 export type Side = "" | "left" | "right";
 export type LoadUnit = "lb" | "kg";
-export type RoutinePhase = 0 | 1 | 2;
+export type RoutinePhase = 0 | 1 | 2 | 3;
 
 export type Profile = {
   displayName: string;
