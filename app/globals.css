@@ -429,6 +429,53 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: white;
 }
 
+.set-pills {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.set-pair {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.set-pill {
+  min-height: 44px;
+  height: 44px;
+  min-width: 88px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.set-pill-check {
+  width: 0.85em;
+  font-size: 13px;
+  line-height: 1;
+  text-align: center;
+}
+
+.set-pill[data-done="true"] {
+  background: linear-gradient(180deg, #7c74ff, #635bff);
+  border-color: transparent;
+  color: white;
+}
+
+.set-pill:active {
+  transform: scale(0.98);
+}
+
 .tabbar {
   position: fixed;
   left: 0;

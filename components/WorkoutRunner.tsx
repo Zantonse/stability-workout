@@ -14,6 +14,16 @@ type Props = {
   onComplete: (payload: Record<string, unknown>) => Promise<void>;
 };
 
+function groupSetItems(items: SessionItem[]) {
+  const groups: SessionItem[][] = [];
+  for (const item of items) {
+    const last = groups[groups.length - 1];
+    if (last && last[0]?.setIndex === item.setIndex) last.push(item);
+    else groups.push([item]);
+  }
+  return groups;
+}
+
 const SAFETY: { id: SafetyStatus; label: string; hint: string }[] = [
   { id: "pain_free", label: "Pain-free", hint: "Stable, quiet joints, no nerve symptoms." },
   {
@@ -315,31 +325,51 @@ export function WorkoutRunner({
                   </div>
                 ) : null}
 
-                <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
-                  {exerciseItems.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-done={item.completed ? "true" : "false"}
-                      onClick={() =>
-                        updateItem(
-                          item.id,
-                          { completed: !item.completed },
-                          !item.completed && unit !== "habit",
-                        )
-                      }
-                      className="set-toggle"
-                    >
-                      <span>
-                        {unit === "habit"
-                          ? "Mark habit done"
+                <div className="set-pills">
+                  {groupSetItems(exerciseItems).map((group) => {
+                    const buttons = group.map((item) => {
+                      const label =
+                        unit === "habit"
+                          ? "Mark done"
                           : `Set ${item.setIndex + 1}${
-                              item.side ? ` · ${item.side}` : ""
-                            }`}
-                      </span>
-                      <span>{item.completed ? "Done" : "Tap to check"}</span>
-                    </button>
-                  ))}
+                              item.side === "left"
+                                ? " L"
+                                : item.side === "right"
+                                  ? " R"
+                                  : ""
+                            }`;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="set-pill"
+                          data-done={item.completed ? "true" : "false"}
+                          aria-pressed={item.completed}
+                          aria-label={
+                            item.side ? `${label}, ${item.side} side` : label
+                          }
+                          onClick={() =>
+                            updateItem(
+                              item.id,
+                              { completed: !item.completed },
+                              !item.completed && unit !== "habit",
+                            )
+                          }
+                        >
+                          <span>{label}</span>
+                          <span className="set-pill-check" aria-hidden="true">
+                            {item.completed ? "✓" : ""}
+                          </span>
+                        </button>
+                      );
+                    });
+                    if (group.length === 1) return buttons[0];
+                    return (
+                      <div key={group[0]?.setIndex} className="set-pair">
+                        {buttons}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 <label style={{ display: "block", marginTop: 12, fontSize: 14 }}>
