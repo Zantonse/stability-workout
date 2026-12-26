@@ -112,6 +112,16 @@ export type PtHomeworkCheck = {
   completed: boolean;
 };
 
+export type Milestone = {
+  id: string;
+  date: string;
+  balanceLeft: number;
+  balanceRight: number;
+  pelvicControl: number;
+  note: string;
+  photoJpeg: string | null;
+};
+
 export type Viewer = {
   name: string;
   simulated: boolean;
@@ -128,6 +138,7 @@ export type AppState = {
   ptVisits: PtVisit[];
   ptHomework: PtHomework[];
   ptHomeworkChecks: PtHomeworkCheck[];
+  milestones: Milestone[];
 };
 
 export type BackupPayload = {
@@ -144,4 +155,5 @@ export type BackupPayload = {
   ptVisits: PtVisit[];
   ptHomework: PtHomework[];
   ptHomeworkChecks: PtHomeworkCheck[];
+  milestones: Milestone[];
 };

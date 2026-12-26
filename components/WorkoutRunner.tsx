@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DrillDiagram } from "@/components/DrillDiagram";
-import { AIRPLANE_SLUG, GOATA_SAFETY, GOATA_SLUG } from "@/lib/defaults";
-import { unitLabel } from "@/lib/stats";
+import { AIRPLANE_GOATA_DRILLS, AIRPLANE_SLUG, GOATA_SAFETY, GOATA_SLUG } from "@/lib/defaults";
+import { aptStreak, lastDrillMemory, unitLabel } from "@/lib/stats";
 import type { AppState, Routine, SafetyStatus, Session, SessionItem } from "@/lib/types";
 
 type Props = {
@@ -16,6 +16,56 @@ type Props = {
   onComplete: (payload: Record<string, unknown>) => Promise<void>;
   onSwitch: (routineId: string, date: string) => Promise<void>;
 };
+
+function airplaneGroupLabel(slug: string | undefined, name: string | undefined) {
+  if (slug !== AIRPLANE_SLUG || !name) return null;
+  if (AIRPLANE_GOATA_DRILLS.includes(name as (typeof AIRPLANE_GOATA_DRILLS)[number])) {
+    return "GOATA airplane";
+  }
+  if (
+    name === "Seated Soft-Knee Quad Set" ||
+    name === "Seated Heel-Raise Calf Press" ||
+    name === "Seated Outward Knee Press"
+  ) {
+    return "Knee and leg isometrics";
+  }
+  return null;
+}
+
+function HoldStepper({
+  value,
+  suffix,
+  onChange,
+}: {
+  value: number;
+  suffix: string;
+  onChange: (value: number) => void;
+}) {
+  const step = value >= 10 || value % 5 === 0 ? 5 : 1;
+  return (
+    <div className="hold-stepper">
+      <span>Hold</span>
+      <button
+        type="button"
+        className="btn-ghost"
+        aria-label={`Decrease hold by ${step} seconds`}
+        onClick={() => onChange(Math.max(0, value - step))}
+      >
+        −
+      </button>
+      <strong className="tabular">{value}s</strong>
+      <button
+        type="button"
+        className="btn-ghost"
+        aria-label={`Increase hold by ${step} seconds`}
+        onClick={() => onChange(Math.min(90, value + step))}
+      >
+        +
+      </button>
+      <span>{suffix}</span>
+    </div>
+  );
+}
 
 function groupSetItems(items: SessionItem[]) {
   const groups: SessionItem[][] = [];
@@ -55,6 +105,14 @@ function switcherLabel(routine: Routine) {
   return routine.name;
 }
 
+function haptic(pattern: number | number[]) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // Vibration is optional and missing in some browsers.
+  }
+}
+
 const SAFETY: { id: SafetyStatus; label: string; hint: string }[] = [
   { id: "pain_free", label: "Pain-free", hint: "Stable, quiet joints, no nerve symptoms." },
   {
@@ -91,9 +149,12 @@ export function WorkoutRunner({
     return initial;
   });
   const [activeDrill, setActiveDrill] = useState(0);
+  const [showAll, setShowAll] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [restLeft, setRestLeft] = useState<number | null>(null);
   const [finishing, setFinishing] = useState(false);
-  const [safety, setSafety] = useState<SafetyStatus>(session.safety ?? "pain_free");
+  const [safety, setSafety] = useState<SafetyStatus | null>(session.safety);
+  const [sessionNotesOpen, setSessionNotesOpen] = useState(Boolean(session.notes.trim()));
   const drillRefs = useRef<Record<string, HTMLElement | null>>({});
   const switcherRef = useRef<HTMLDivElement | null>(null);
 
@@ -155,6 +216,7 @@ export function WorkoutRunner({
     const next = items.map((item) => (item.id === id ? { ...item, ...patch } : item));
     setItems(next);
     void persist(next);
+    if (patch.completed) haptic(10);
     if (startRest) setRestLeft(state.profile.restSeconds);
   }
 
@@ -167,11 +229,11 @@ export function WorkoutRunner({
       setFinishing(true);
       return;
     }
-    const nextId = grouped[nextIndex]?.[0];
     setActiveDrill(nextIndex);
-    if (nextId) {
-      drillRefs.current[nextId]?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+  }
+
+  function goPrevDrill() {
+    setActiveDrill((index) => Math.max(0, index - 1));
   }
   const hero =
     routine?.slug === "scapula-neck"
@@ -190,11 +252,24 @@ export function WorkoutRunner({
     selected?.scrollIntoView({ inline: "nearest", block: "nearest" });
   }, [routine?.id]);
 
+  const activeExerciseId = grouped[activeDrill]?.[0];
+
+  useEffect(() => {
+    if (showAll || finishing || summaryOpen || !activeExerciseId) return;
+    const card = drillRefs.current[activeExerciseId];
+    const dock = document.querySelector(".runner-dock");
+    const runner = card?.closest(".runner");
+    if (!card || !dock || !runner) return;
+    card.scrollIntoView({ block: "nearest", behavior: "auto" });
+    const overflow = card.getBoundingClientRect().bottom - dock.getBoundingClientRect().top + 12;
+    if (overflow > 0) runner.scrollBy({ top: overflow, behavior: "auto" });
+  }, [activeDrill, activeExerciseId, showAll, finishing, summaryOpen, restLeft]);
+
   return (
     <div className="runner">
       <div
         className="runner-inner"
-        style={{ paddingBottom: restLeft != null ? 210 : 168 }}
+        style={{ paddingBottom: restLeft != null ? 220 : 168 }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
           <button
@@ -246,12 +321,43 @@ export function WorkoutRunner({
             : "Mid-range only. Soften locked joints. Skip anything that tingles or pops."}
         </p>
 
-        <div style={{ marginTop: 18, display: "grid", gap: 14 }}>
+        <div className="runner-guide">
+          <p className="runner-step">
+            Drill {Math.min(activeDrill + 1, grouped.length)} of {grouped.length}
+          </p>
+          <button
+            type="button"
+            className="runner-all-toggle"
+            aria-pressed={showAll}
+            onClick={() => setShowAll((value) => !value)}
+          >
+            {showAll ? "One drill" : "All drills"}
+          </button>
+        </div>
+        {!showAll ? (
+          <div className="runner-dots" role="tablist" aria-label="Drill steps">
+            {grouped.map(([exerciseId], index) => (
+              <button
+                key={exerciseId}
+                type="button"
+                role="tab"
+                aria-selected={index === activeDrill}
+                aria-label={`Drill ${index + 1}`}
+                className="runner-dot"
+                onClick={() => setActiveDrill(index)}
+              />
+            ))}
+          </div>
+        ) : null}
+
+        <div style={{ marginTop: 14, display: "grid", gap: 14 }}>
           {grouped.map(([exerciseId, exerciseItems], drillIndex) => {
+            if (!showAll && drillIndex !== activeDrill) return null;
             const exercise = routine?.exercises.find((item) => item.id === exerciseId);
             const cue = exercise?.cue ?? "";
             const unit = exerciseItems[0]?.unit ?? "reps";
             const noteOpen = Boolean(openNotes[exerciseId]);
+            const memory = lastDrillMemory(state, exerciseId, session.id);
             return (
               <section
                 key={exerciseId}
@@ -263,6 +369,11 @@ export function WorkoutRunner({
               >
                 <div className="runner-drill-head">
                   <div>
+                    {airplaneGroupLabel(routine?.slug, exerciseItems[0]?.exerciseName) ? (
+                      <p className="kicker runner-group-label">
+                        {airplaneGroupLabel(routine?.slug, exerciseItems[0]?.exerciseName)}
+                      </p>
+                    ) : null}
                     <div className="runner-title-row">
                       <h2>{exerciseItems[0]?.exerciseName}</h2>
                       {cue ? (
@@ -296,6 +407,7 @@ export function WorkoutRunner({
                             exercise?.holdSeconds ? ` · ${exercise.holdSeconds}s hold` : ""
                           }`}
                     </p>
+                    {memory ? <p className="runner-memory">{memory}</p> : null}
                   </div>
                 </div>
                 <DrillDiagram name={exerciseItems[0]?.exerciseName ?? ""} />
@@ -411,64 +523,33 @@ export function WorkoutRunner({
                       </div>
                     ) : null}
                     {exercise?.holdSeconds ? (
-                      <label style={{ marginLeft: "auto", color: "var(--muted)", fontSize: 14 }}>
-                        Hold
-                        <input
-                          type="number"
-                          min={0}
-                          max={60}
-                          value={exerciseItems[0]?.holdSeconds ?? 0}
-                          onChange={(event) => {
-                            const holdSeconds = Number(event.target.value);
-                            const next = items.map((item) =>
-                              item.exerciseId === exerciseId
-                                ? { ...item, holdSeconds }
-                                : item,
-                            );
-                            setItems(next);
-                            void persist(next);
-                          }}
-                          className="field"
-                          style={{ width: 72, marginLeft: 8, marginTop: 0, padding: "10px 8px" }}
-                        />
-                      </label>
+                      <HoldStepper
+                        value={exerciseItems[0]?.holdSeconds ?? 0}
+                        suffix="hold"
+                        onChange={(holdSeconds) => {
+                          const next = items.map((item) =>
+                            item.exerciseId === exerciseId ? { ...item, holdSeconds } : item,
+                          );
+                          setItems(next);
+                          void persist(next);
+                        }}
+                      />
                     ) : null}
                   </div>
                 ) : null}
 
                 {unit === "hold" ? (
-                  <div
-                    style={{
-                      marginTop: 14,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      flexWrap: "wrap",
+                  <HoldStepper
+                    value={exerciseItems[0]?.holdSeconds ?? 0}
+                    suffix={exercise?.perSide ? "seconds / side" : "seconds"}
+                    onChange={(holdSeconds) => {
+                      const next = items.map((item) =>
+                        item.exerciseId === exerciseId ? { ...item, holdSeconds } : item,
+                      );
+                      setItems(next);
+                      void persist(next);
                     }}
-                  >
-                    <label style={{ color: "var(--muted)", fontSize: 14 }}>
-                      Hold
-                      <input
-                        type="number"
-                        min={0}
-                        max={60}
-                        value={exerciseItems[0]?.holdSeconds ?? 0}
-                        onChange={(event) => {
-                          const holdSeconds = Number(event.target.value);
-                          const next = items.map((item) =>
-                            item.exerciseId === exerciseId
-                              ? { ...item, holdSeconds }
-                              : item,
-                          );
-                          setItems(next);
-                          void persist(next);
-                        }}
-                        className="field"
-                        style={{ width: 72, marginLeft: 8, marginTop: 0, padding: "10px 8px" }}
-                      />
-                    </label>
-                    <span style={{ color: "var(--muted)", fontSize: 14 }}>seconds / side</span>
-                  </div>
+                  />
                 ) : null}
 
                 <div className="set-pills">
@@ -551,22 +632,60 @@ export function WorkoutRunner({
           })}
         </div>
 
-        <label style={{ display: "block", marginTop: 16, fontSize: 14, fontWeight: 600 }}>
-          Session notes
-          <textarea
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            onBlur={() => void persist()}
-            rows={3}
-            className="area"
-          />
-        </label>
+        {showAll || onLastDrill ? (
+          sessionNotesOpen ? (
+            <label style={{ display: "block", marginTop: 16, fontSize: 14, fontWeight: 600 }}>
+              Session notes
+              <textarea
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                onBlur={() => void persist()}
+                rows={3}
+                className="area"
+              />
+            </label>
+          ) : (
+            <button
+              type="button"
+              className="note-toggle"
+              onClick={() => setSessionNotesOpen(true)}
+            >
+              Add session note
+            </button>
+          )
+        ) : null}
 
       </div>
 
-      {restLeft == null && !finishing ? (
+      {!finishing && !summaryOpen ? (
         <div className="runner-dock">
           <div className="runner-dock-inner">
+            {restLeft != null ? (
+              <div className="runner-rest">
+                <p className="runner-rest-time tabular" aria-live="polite">
+                  Rest {restLeft}s
+                </p>
+                <div className="runner-rest-actions">
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => setRestLeft((value) => Math.max(0, (value ?? 0) - 15))}
+                  >
+                    −15s
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => setRestLeft((value) => (value ?? 0) + 15)}
+                  >
+                    +15s
+                  </button>
+                  <button type="button" className="btn-rest-skip" onClick={() => setRestLeft(null)}>
+                    Skip
+                  </button>
+                </div>
+              </div>
+            ) : null}
             <div className="runner-progress-meta">
               <span>
                 {completedCount} / {items.length} sets checked
@@ -586,121 +705,94 @@ export function WorkoutRunner({
                 }}
               />
             </div>
-            <button
-              type="button"
-              className="btn-primary runner-dock-btn"
-              disabled={busy}
-              onClick={() => {
-                if (onLastDrill) setFinishing(true);
-                else goNextDrill();
+            <div className={`runner-dock-actions${showAll ? " is-single" : ""}`}>
+              {!showAll ? (
+                <button
+                  type="button"
+                  className="btn-ghost runner-prev"
+                  disabled={activeDrill === 0}
+                  onClick={goPrevDrill}
+                >
+                  Prev
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn-primary runner-dock-btn"
+                disabled={busy}
+                onClick={() => {
+                  if (showAll || onLastDrill) setFinishing(true);
+                  else goNextDrill();
+                }}
+              >
+                {showAll || onLastDrill ? "Finish session" : "Next drill"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {finishing || summaryOpen ? (
+        <div className="completion-screen">
+          <div className="completion-card glass">
+            <div
+              className="completion-ring"
+              style={{
+                background: `conic-gradient(#635bff ${
+                  items.length === 0 ? 0 : (completedCount / items.length) * 360
+                }deg, rgba(255,255,255,0.08) 0deg)`,
               }}
             >
-              {onLastDrill ? "Finish session" : "Next drill"}
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {restLeft != null ? (
-        <div
-          className="rest-dock"
-          style={{
-            position: "fixed",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            zIndex: 50,
-            padding: "16px 16px calc(16px + var(--safe-bottom))",
-          }}
-        >
-          <div style={{ width: "min(760px, 100%)", margin: "0 auto" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", marginBottom: 12 }}>
-              <p className="kicker">Rest</p>
-              <p className="display tabular" style={{ margin: 0, fontSize: "2.6rem", lineHeight: 1 }}>
-                {restLeft}s
-              </p>
+              <strong>
+                {aptStreak(state, state.routines.find((item) => item.slug === "daily-apt")?.id)}d
+              </strong>
+              <span>streak</span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => setRestLeft((value) => Math.max(0, (value ?? 0) - 15))}
-              >
-                −15s
-              </button>
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => setRestLeft((value) => (value ?? 0) + 15)}
-              >
-                +15s
-              </button>
-              <button type="button" className="btn-primary" onClick={() => setRestLeft(null)}>
-                Skip
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {finishing ? (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 50,
-            display: "flex",
-            alignItems: "flex-end",
-            background: "rgba(0,0,0,0.55)",
-            padding: "16px 16px calc(16px + var(--safe-bottom))",
-          }}
-        >
-          <div className="glass" style={{ width: "100%", maxWidth: 440, margin: "0 auto", padding: 18 }}>
-            <h2 className="display" style={{ margin: 0, fontSize: "2rem" }}>
-              Safety & symptom check
-            </h2>
+            <p className="kicker">{summaryOpen ? "Session complete" : "Finish session"}</p>
+            <h2 className="display">{summaryOpen ? "Nice work." : "How did it feel?"}</h2>
             <p className="lede">
-              How did the joints and nerves feel? If anything tingled or popped, stop that
-              drill and keep the next session smaller.
+              {completedCount} of {items.length} sets checked. One tap for pelvis and neck.
             </p>
-            <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
+            <div className="completion-feel">
               {SAFETY.map((option) => (
                 <button
                   key={option.id}
                   type="button"
-                  onClick={() => setSafety(option.id)}
+                  disabled={busy || summaryOpen}
                   className="set-toggle"
                   data-done={safety === option.id ? "true" : "false"}
-                  style={{ minHeight: 72, alignItems: "flex-start", paddingTop: 14, paddingBottom: 14, flexDirection: "column" }}
+                  aria-pressed={safety === option.id}
+                  onClick={() => {
+                    setSafety(option.id);
+                    void persist()
+                      .then(() => onComplete({ sessionId: session.id, safety: option.id, notes }))
+                      .then(() => {
+                        haptic([15, 40, 20]);
+                        setSummaryOpen(true);
+                      });
+                  }}
                 >
                   <span>{option.label}</span>
-                  <span style={{ fontWeight: 400, opacity: 0.82, fontSize: 13 }}>{option.hint}</span>
+                  <span>{option.hint}</span>
                 </button>
               ))}
             </div>
             {safety === "tingling_or_pop" ? (
-              <p className="banner banner-error" style={{ marginTop: 12, marginBottom: 0 }}>
+              <p className="banner banner-error">
                 Stop any drill that caused tingling or a joint pop. Next time, shrink the
                 range and keep a micro-bend in the joint.
               </p>
             ) : null}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 14 }}>
-              <button type="button" className="btn-ghost" onClick={() => setFinishing(false)}>
-                Back
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                className="btn-primary"
-                onClick={() =>
-                  void persist().then(() =>
-                    onComplete({ sessionId: session.id, safety, notes }),
-                  )
-                }
-              >
-                Save session
-              </button>
-            </div>
+            <button
+              type="button"
+              className={summaryOpen ? "btn-primary" : "btn-ghost"}
+              onClick={() => {
+                if (summaryOpen) onClose();
+                else setFinishing(false);
+              }}
+            >
+              {summaryOpen ? "Back to Today" : "Back"}
+            </button>
           </div>
         </div>
       ) : null}

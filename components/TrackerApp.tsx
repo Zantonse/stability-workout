@@ -1,19 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { fetchState, postState } from "@/lib/client";
+import { fetchState, flushQueue, postState } from "@/lib/client";
 import type { AppState, Session } from "@/lib/types";
 import { CalendarView } from "./CalendarView";
+import { CoachView } from "./CoachView";
 import { ProgressView } from "./ProgressView";
 import { PtLogView } from "./PtLogView";
 import { SettingsView } from "./SettingsView";
 import { TodayView } from "./TodayView";
 import { WorkoutRunner } from "./WorkoutRunner";
 
-type Tab = "today" | "history" | "progress" | "settings";
+type Tab = "today" | "coach" | "history" | "progress" | "settings";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "today", label: "Today" },
+  { id: "coach", label: "Coach" },
   { id: "history", label: "History" },
   { id: "progress", label: "Progress" },
   { id: "settings", label: "Settings" },
@@ -23,8 +25,16 @@ function TabIcon({ id }: { id: Tab }) {
   if (id === "today") {
     return (
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="4" />
-        <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" />
+        <path d="M4.5 11.2 12 4.8l7.5 6.4" />
+        <path d="M7 10.8V19h10v-8.2" />
+      </svg>
+    );
+  }
+  if (id === "coach") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 6.5h14v9.2H9.2L5 19.2V6.5z" />
+        <path d="M8.2 10h7.6M8.2 13h5.2" />
       </svg>
     );
   }
@@ -45,8 +55,8 @@ function TabIcon({ id }: { id: Tab }) {
   }
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 3.5v2.2M12 18.3V20.5M4.8 7.2l1.9 1.1M17.3 15.7l1.9 1.1M4.8 16.8l1.9-1.1M17.3 8.3l1.9-1.1" />
+      <circle cx="12" cy="12" r="3.1" />
+      <path d="M10.2 3.8h3.6l.5 2.1 1.8.8 1.9-1.1 2.5 2.5-1.1 1.9.8 1.8 2.1.5v3.6l-2.1.5-.8 1.8 1.1 1.9-2.5 2.5-1.9-1.1-1.8.8-.5 2.1h-3.6l-.5-2.1-1.8-.8-1.9 1.1-2.5-2.5 1.1-1.9-.8-1.8-2.1-.5v-3.6l2.1-.5.8-1.8-1.1-1.9 2.5-2.5 1.9 1.1 1.8-.8z" />
     </svg>
   );
 }
@@ -59,6 +69,8 @@ export function TrackerApp() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [historyDate, setHistoryDate] = useState<string | null>(null);
   const [ptOpen, setPtOpen] = useState(false);
+  const [briefFocus, setBriefFocus] = useState(false);
+  const [milestoneFocus, setMilestoneFocus] = useState(false);
 
   useEffect(() => {
     fetchState()
@@ -66,11 +78,27 @@ export function TrackerApp() {
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Could not load the log");
       });
+    const onOnline = () => {
+      void flushQueue()
+        .then(() => fetchState())
+        .then(setState)
+        .catch(() => undefined);
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
   }, []);
 
   useEffect(() => {
+    if (tab === "progress" && milestoneFocus) {
+      document.getElementById("milestones")?.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (tab === "coach" && briefFocus) {
+      document.getElementById("appointment-brief")?.scrollIntoView({ block: "start" });
+      return;
+    }
     window.scrollTo({ top: 0, left: 0 });
-  }, [tab, activeSessionId, ptOpen]);
+  }, [tab, activeSessionId, ptOpen, briefFocus, milestoneFocus]);
 
   const activeSession = useMemo(
     () => state?.sessions.find((session) => session.id === activeSessionId) ?? null,
@@ -128,6 +156,11 @@ export function TrackerApp() {
             state={state}
             busy={busy}
             onBack={() => setPtOpen(false)}
+            onOpenBrief={() => {
+              setPtOpen(false);
+              setBriefFocus(true);
+              setTab("coach");
+            }}
             onSave={(body) => run("/api/pt", body)}
           />
         ) : null}
@@ -141,6 +174,10 @@ export function TrackerApp() {
               run("/api/rest-days", { date: state.today, notes: "Rest day" })
             }
             onOpenPt={() => setPtOpen(true)}
+            onOpenMilestones={() => {
+              setMilestoneFocus(true);
+              setTab("progress");
+            }}
             onCheckHomework={(homeworkId, completed) =>
               run("/api/pt", {
                 action: "check-homework",
@@ -151,6 +188,7 @@ export function TrackerApp() {
             }
           />
         ) : null}
+        {!ptOpen && tab === "coach" ? <CoachView state={state} focusBrief={briefFocus} /> : null}
         {!ptOpen && tab === "history" ? (
           <CalendarView
             state={state}
@@ -168,7 +206,13 @@ export function TrackerApp() {
             onOpenPt={() => setPtOpen(true)}
           />
         ) : null}
-        {!ptOpen && tab === "progress" ? <ProgressView state={state} /> : null}
+        {!ptOpen && tab === "progress" ? (
+          <ProgressView
+            state={state}
+            busy={busy}
+            onSaveMilestone={(body) => run("/api/milestones", body)}
+          />
+        ) : null}
         {!ptOpen && tab === "settings" ? (
           <SettingsView
             state={state}
@@ -189,6 +233,8 @@ export function TrackerApp() {
               aria-current={tab === item.id ? "page" : undefined}
               onClick={() => {
                 setPtOpen(false);
+                setBriefFocus(false);
+                setMilestoneFocus(false);
                 setTab(item.id);
               }}
             >
@@ -209,7 +255,6 @@ export function TrackerApp() {
           onSave={(payload) => run("/api/sessions", { action: "save", ...payload })}
           onComplete={async (payload) => {
             await run("/api/sessions", { action: "complete", ...payload });
-            setActiveSessionId(null);
           }}
           onSwitch={openSession}
         />

@@ -57,3 +57,16 @@ export function asOptionalDate(value: unknown): string | null {
   if (value == null || value === "") return null;
   return asDate(value);
 }
+
+const PHOTO_PREFIX = "data:image/jpeg;base64,";
+const PHOTO_MAX_CHARS = 180_000;
+
+export function asPhotoJpeg(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string") return null;
+  if (!value.startsWith(PHOTO_PREFIX)) return null;
+  if (value.length > PHOTO_MAX_CHARS) return null;
+  const payload = value.slice(PHOTO_PREFIX.length);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(payload)) return null;
+  return value;
+}
