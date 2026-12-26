@@ -1,4 +1,4 @@
-import { addDays, daysBetween, startOfWeek } from "./dates";
+import { addDays, daysBetween, startOfWeek, weekdayIndex } from "./dates";
 import type { AppState, Checkin, Routine, Session } from "./types";
 
 export function completedSessions(sessions: Session[], routineId?: string) {
@@ -81,7 +81,7 @@ export function scapulaRecommendation(state: AppState, routine: Routine | undefi
   }
   const remaining = routine.weeklyTarget - doneThisWeek.length;
   return {
-    label: `Recommended today · ${remaining} left this week`,
+    label: `Due this week · ${remaining} left`,
     ready: true,
   };
 }
@@ -136,6 +136,79 @@ export function blockProgress(state: AppState, routines: Routine[]) {
   };
 }
 
+export function suggestedToday(state: AppState, routines: Routine[]) {
+  const apt = routines.find((routine) => routine.slug === "daily-apt");
+  const scapula = routines.find((routine) => routine.slug === "scapula-neck");
+  const strength = routines.find((routine) => routine.phase === 2);
+  const goata = routines.find((routine) => routine.slug === "daily-goata");
+  const weekday = weekdayIndex(state.today);
+  const scapulaDay = weekday === 1 || weekday === 3 || weekday === 5;
+  const aptDone = Boolean(apt && sessionOnDate(state.sessions, apt.id, state.today)?.completed);
+  const weekly = weeklyCompletion(state, routines);
+
+  if (apt && !aptDone) {
+    return { routineId: apt.id, group: "phase1" as const, reason: "Daily APT is still open" };
+  }
+  if (scapula && scapulaDay && weekly.scapulaDone === 0) {
+    return {
+      routineId: scapula.id,
+      group: "phase1" as const,
+      reason: "Scapula is 0/3 this week",
+    };
+  }
+  if (scapula && scapulaDay && scapulaRecommendation(state, scapula).ready) {
+    return {
+      routineId: scapula.id,
+      group: "phase1" as const,
+      reason: "Scapula day",
+    };
+  }
+  if (strength && !sessionOnDate(state.sessions, strength.id, state.today)?.completed) {
+    const done = completedSessions(state.sessions, strength.id).filter(
+      (session) => session.date >= weekly.weekStart && session.date <= state.today,
+    ).length;
+    if (done < strength.weeklyTarget) {
+      return { routineId: strength.id, group: "phase2" as const, reason: "Strength is still open this week" };
+    }
+  }
+  if (goata && !sessionOnDate(state.sessions, goata.id, state.today)?.completed) {
+    return { routineId: goata.id, group: "goata" as const, reason: "GOATA is still open" };
+  }
+  if (apt) return { routineId: apt.id, group: "phase1" as const, reason: "Daily APT" };
+  return null;
+}
+
+export function lastDrillMemory(
+  state: AppState,
+  exerciseId: string,
+  currentSessionId: string,
+) {
+  const prior = state.sessions.find(
+    (session) =>
+      session.id !== currentSessionId &&
+      session.completed &&
+      session.items.some((item) => item.exerciseId === exerciseId),
+  );
+  if (!prior) return null;
+  const items = prior.items.filter((item) => item.exerciseId === exerciseId);
+  const unit = items[0]?.unit ?? "reps";
+  const note = prior.exerciseNotes[exerciseId]?.trim();
+  const feel =
+    note ||
+    (prior.safety === "mild_tightness"
+      ? "mild tightness"
+      : prior.safety === "tingling_or_pop"
+        ? "stopped"
+        : "calm");
+  if (unit === "hold") {
+    const hold = items[0]?.holdSeconds ?? 0;
+    return `Last time: ${hold}s${feel ? ` · ${feel}` : ""}`;
+  }
+  const reps = items[0]?.actualReps ?? items[0]?.targetReps ?? 0;
+  const label = unit === "breaths" ? "breaths" : unit === "habit" ? "check" : "reps";
+  return `Last time: ${reps} ${label}${feel ? ` · ${feel}` : ""}`;
+}
+
 export function latestCheckin(checkins: Checkin[], date: string) {
   return checkins.find((checkin) => checkin.date === date);
 }
@@ -185,6 +258,39 @@ export function nextPtVisit(
       .filter((date): date is string => Boolean(date && date >= today))
       .sort()[0] ?? null
   );
+}
+
+export function latestMilestone(milestones: AppState["milestones"]) {
+  return [...milestones].sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+}
+
+export function milestoneDue(state: AppState) {
+  const latest = latestMilestone(state.milestones ?? []);
+  if (!latest) return { due: true, reason: "No milestone logged yet" };
+  const days = daysBetween(latest.date, state.today);
+  if (days >= 14) {
+    return { due: true, reason: `${days} days since the last milestone` };
+  }
+  return { due: false, reason: `Last logged ${latest.date}` };
+}
+
+export function milestoneDeltas(milestones: AppState["milestones"]) {
+  const ordered = [...(milestones ?? [])].sort((a, b) => a.date.localeCompare(b.date));
+  const first = ordered[0];
+  const latest = ordered[ordered.length - 1];
+  if (!first || !latest || first.id === latest.id) return null;
+  return {
+    balanceLeft: latest.balanceLeft - first.balanceLeft,
+    balanceRight: latest.balanceRight - first.balanceRight,
+    pelvicControl: latest.pelvicControl - first.pelvicControl,
+    from: first.date,
+    to: latest.date,
+  };
+}
+
+export function formatDelta(value: number, unit: string) {
+  if (value === 0) return `0${unit}`;
+  return `${value > 0 ? "+" : ""}${value}${unit}`;
 }
 
 export function unitLabel(unit: string, perSide: boolean) {

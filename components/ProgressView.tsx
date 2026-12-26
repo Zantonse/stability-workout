@@ -3,10 +3,19 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { formatShortDate } from "@/lib/dates";
-import { aptStreak, blockProgress, weeklyCompletion } from "@/lib/stats";
+import { aptStreak, blockProgress, formatDelta, milestoneDeltas, weeklyCompletion } from "@/lib/stats";
 import type { AppState } from "@/lib/types";
+import { MilestonesSection } from "./MilestonesSection";
 
-export function ProgressView({ state }: { state: AppState }) {
+export function ProgressView({
+  state,
+  busy,
+  onSaveMilestone,
+}: {
+  state: AppState;
+  busy: boolean;
+  onSaveMilestone: (body: Record<string, unknown>) => Promise<unknown>;
+}) {
   const routines = state.routines.filter((routine) => !routine.archived);
   const apt = routines.find((routine) => routine.slug === "daily-apt");
   const streak = aptStreak(state, apt?.id);
@@ -64,6 +73,7 @@ export function ProgressView({ state }: { state: AppState }) {
   }, [state.sessions, exerciseId]);
 
   const chartPoints = [...state.checkins].sort((a, b) => a.date.localeCompare(b.date));
+  const milestoneTrend = milestoneDeltas(state.milestones ?? []);
 
   return (
     <div>
@@ -148,6 +158,15 @@ export function ProgressView({ state }: { state: AppState }) {
           ))}
         </div>
       </section>
+
+      {milestoneTrend ? (
+        <p className="milestone-delta tabular" style={{ marginTop: 16 }}>
+          Milestone trend · balance L {formatDelta(milestoneTrend.balanceLeft, "s")} · R{" "}
+          {formatDelta(milestoneTrend.balanceRight, "s")}
+        </p>
+      ) : null}
+
+      <MilestonesSection state={state} busy={busy} onSave={onSaveMilestone} />
 
       <section className="glass" style={{ padding: 18, marginTop: 16 }}>
         <h2 className="display" style={{ margin: 0, fontSize: "1.8rem" }}>

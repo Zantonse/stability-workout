@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   if (owner instanceof Response) return owner;
 
   try {
-    const body = (await readJson(request, 1_500_000)) as Record<string, unknown>;
+    const body = (await readJson(request, 4_000_000)) as Record<string, unknown>;
     const today = clampToday(typeof body.today === "string" ? body.today : null);
     await importBackup(owner.ownerKey, body.backup ?? body);
     const state = await loadState(owner.ownerKey, today, {

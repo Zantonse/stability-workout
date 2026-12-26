@@ -11,10 +11,11 @@ type Props = {
   state: AppState;
   busy: boolean;
   onBack: () => void;
+  onOpenBrief: () => void;
   onSave: (body: Record<string, unknown>) => Promise<unknown>;
 };
 
-export function PtLogView({ state, busy, onBack, onSave }: Props) {
+export function PtLogView({ state, busy, onBack, onOpenBrief, onSave }: Props) {
   const homework = state.ptHomework.filter((item) => !item.archived);
 
   return (
@@ -42,6 +43,9 @@ export function PtLogView({ state, busy, onBack, onSave }: Props) {
       <p className="banner" style={{ marginBottom: 16 }}>
         {PT_CLEARANCE_NOTE}
       </p>
+      <button type="button" className="btn-ghost" style={{ marginBottom: 16 }} onClick={onOpenBrief}>
+        Open appointment brief
+      </button>
 
       <VisitForm state={state} busy={busy} onSave={onSave} />
 

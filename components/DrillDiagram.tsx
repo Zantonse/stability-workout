@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
 
 const INK = "#f5f7fb";
 const MUTED = "#8e9bb3";
@@ -25,6 +27,10 @@ const CAPTIONS: Record<string, string> = {
   "Seated Pelvic Tilt & Rib-Stack Exhales": "Gently tuck pelvis, keep ribs quiet.",
   "Seated Heel-Drag Glute Squeezes": "Drag heels lightly back without arching.",
   "Seated Serratus Tray-Table Reach": "Slide the shoulder blades forward; neck stays relaxed.",
+  "Seated Soft-Knee Quad Set": "Tighten the thigh gently; keep the knee soft.",
+  "Seated Heel-Raise Calf Press": "Lift the heels a little and hold; knees stay soft.",
+  "Seated Outward Knee Press": "Press the knees lightly outward; do not lock them.",
+  "Seated Outside-Edge Foot Presses": "Load the outer feet and 4th–5th toes.",
   "Wall-Press Lateral Hip Isometric": "Press outer knee steadily into wall.",
 };
 
@@ -32,9 +38,40 @@ export function DrillDiagram({ name }: DiagramProps) {
   const known = Boolean(DIAGRAMS[name]);
   const render = DIAGRAMS[name] ?? NeutralStance;
   const caption = CAPTIONS[name] ?? "Soft knees, ribs stacked, stay mid-range.";
+  const [paused, setPaused] = useState(false);
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      setReduced(media.matches);
+      if (media.matches) setPaused(true);
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  const live = !paused && !reduced;
   return (
-    <figure className="drill-diagram" data-drill={known ? name : "custom"}>
-      {render()}
+    <figure
+      className={`drill-diagram${live ? " is-live" : " is-static"}`}
+      data-drill={known ? name : "custom"}
+    >
+      <div className="diagram-stage">{render()}</div>
+      <div className="diagram-controls">
+        <span className="tempo-ring" aria-hidden="true">
+          <span />
+        </span>
+        <button
+          type="button"
+          className="diagram-toggle"
+          aria-pressed={paused || reduced}
+          onClick={() => setPaused((value) => !value)}
+        >
+          {paused || reduced ? "Static" : "Pause animation"}
+        </button>
+      </div>
       <figcaption>{caption}</figcaption>
     </figure>
   );
@@ -161,7 +198,11 @@ function Arrow({
 }
 
 function PanelShift({ x, children }: { x: number; children: ReactNode }) {
-  return <g transform={`translate(${x} 0)`}>{children}</g>;
+  return (
+    <g className={x === 0 ? "pose-start" : "pose-active"} transform={`translate(${x} 0)`}>
+      {children}
+    </g>
+  );
 }
 
 function HamstringBreathing() {
@@ -326,20 +367,40 @@ function MarchPose({ x, lifted }: { x: number; lifted: boolean }) {
 
 function SoftKneeCheck() {
   return (
-    <Frame label="Standing soft-knee check. Soften the knees about 5 percent so the pelvis can settle.">
+    <Frame
+      wide
+      label="Standing soft-knee check. Soften the knees about 5 percent so the pelvis can settle."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <SoftKneePose x={0} soft={false} />
+      <SoftKneePose x={172} soft />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function SoftKneePose({ x, soft }: { x: number; soft: boolean }) {
+  const kneeX = soft ? 86 : 80;
+  return (
+    <PanelShift x={x}>
       <Floor x1={28} x2={140} />
       <Head cx={78} cy={28} />
       <Bone x1={78} y1={35} x2={78} y2={46} />
       <Bone x1={78} y1={46} x2={78} y2={70} />
-      <Bone x1={78} y1={70} x2={84} y2={92} />
-      <Bone x1={84} y1={92} x2={78} y2={114} />
+      <Bone x1={78} y1={70} x2={kneeX} y2={92} />
+      <Bone x1={kneeX} y1={92} x2={78} y2={114} />
       <Bone x1={78} y1={50} x2={64} y2={74} />
       <Bone x1={78} y1={50} x2={94} y2={72} />
       <Bone x1={78} y1={114} x2={92} y2={114} />
       <path d="M76 86 C82 90, 86 94, 84 100" stroke={ACCENT} strokeWidth={2} />
-      <Arrow x1={104} y1={92} x2={90} y2={92} />
+      {soft ? <Arrow x1={104} y1={92} x2={90} y2={92} /> : null}
       <Bone x1={70} y1={68} x2={88} y2={68} color={ACCENT} width={1.7} dash="3 3" />
-    </Frame>
+    </PanelShift>
   );
 }
 
@@ -966,6 +1027,115 @@ function SeatedSerratusReach() {
   );
 }
 
+function SeatedQuadSet() {
+  return (
+    <Frame
+      wide
+      label="Seated soft-knee quad set in an airplane seat. The knee stays softly bent while the front of the thigh gently tightens."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <PanelShift x={0}>
+        <AirplaneSeat />
+        <SeatedBase />
+      </PanelShift>
+      <PanelShift x={172}>
+        <AirplaneSeat />
+        <SeatedBase ribsStacked />
+        <Bone x1={62} y1={84} x2={86} y2={90} color={ACCENT} width={2.2} />
+        <Arrow x1={96} y1={78} x2={78} y2={88} strong />
+      </PanelShift>
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function SeatedHeelRaise() {
+  return (
+    <Frame
+      wide
+      label="Seated heel-raise calf press in an airplane seat. Heels lift a little while the balls of the feet stay down and the knees stay soft."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <PanelShift x={0}>
+        <AirplaneSeat />
+        <SeatedBase />
+      </PanelShift>
+      <PanelShift x={172}>
+        <AirplaneSeat />
+        <SeatedBase ribsStacked />
+        <Bone x1={86} y1={108} x2={104} y2={114} />
+        <Arrow x1={90} y1={114} x2={90} y2={100} strong />
+      </PanelShift>
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function SeatedKneePress() {
+  return (
+    <Frame
+      wide
+      label="Seated outward knee press in an airplane seat. Hands rest outside the soft knees and the knees press gently outward."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <PanelShift x={0}>
+        <AirplaneSeat />
+        <SeatedBase />
+        <Bone x1={74} y1={74} x2={92} y2={86} />
+      </PanelShift>
+      <PanelShift x={172}>
+        <AirplaneSeat />
+        <SeatedBase ribsStacked />
+        <Bone x1={74} y1={74} x2={96} y2={84} />
+        <Arrow x1={78} y1={90} x2={98} y2={90} strong />
+      </PanelShift>
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function SeatedOutsideEdgePress() {
+  return (
+    <Frame
+      wide
+      label="Seated outside-edge foot presses in an airplane seat. The 4th and 5th toes and the outside edge of both feet press gently into the floor."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <PanelShift x={0}>
+        <AirplaneSeat />
+        <SeatedBase />
+      </PanelShift>
+      <PanelShift x={172}>
+        <AirplaneSeat />
+        <SeatedBase ribsStacked />
+        <Bone x1={96} y1={117} x2={112} y2={117} color={ACCENT} width={2.4} />
+        <Arrow x1={118} y1={104} x2={106} y2={114} strong />
+      </PanelShift>
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
 function WallPressHip() {
   return (
     <Frame
@@ -1030,5 +1200,9 @@ const DIAGRAMS: Record<string, () => ReactNode> = {
   "Seated Pelvic Tilt & Rib-Stack Exhales": SeatedPelvicTilt,
   "Seated Heel-Drag Glute Squeezes": SeatedHeelDrag,
   "Seated Serratus Tray-Table Reach": SeatedSerratusReach,
+  "Seated Soft-Knee Quad Set": SeatedQuadSet,
+  "Seated Heel-Raise Calf Press": SeatedHeelRaise,
+  "Seated Outward Knee Press": SeatedKneePress,
+  "Seated Outside-Edge Foot Presses": SeatedOutsideEdgePress,
   "Wall-Press Lateral Hip Isometric": WallPressHip,
 };

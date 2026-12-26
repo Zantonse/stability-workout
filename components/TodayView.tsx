@@ -2,16 +2,18 @@
 
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import { AIRPLANE_SLUG, GOATA_SLUG, PT_CLEARANCE_NOTE } from "@/lib/defaults";
+import { AIRPLANE_GOATA_DRILLS, AIRPLANE_SLUG, GOATA_SLUG, PT_CLEARANCE_NOTE } from "@/lib/defaults";
 import { formatLongDate, formatShortDate } from "@/lib/dates";
 import {
   aptStreak,
   homeworkDone,
   latestCheckin,
+  milestoneDue,
   nextPtVisit,
   prescriptionLabel,
   scapulaRecommendation,
   sessionOnDate,
+  suggestedToday,
   weeklyCompletion,
 } from "@/lib/stats";
 import type { AppState, Routine } from "@/lib/types";
@@ -23,6 +25,7 @@ type Props = {
   onCheckin: (payload: Record<string, unknown>) => Promise<unknown>;
   onRest: () => Promise<unknown>;
   onOpenPt: () => void;
+  onOpenMilestones: () => void;
   onCheckHomework: (homeworkId: string, completed: boolean) => Promise<unknown>;
 };
 
@@ -145,6 +148,7 @@ export function TodayView({
   onCheckin,
   onRest,
   onOpenPt,
+  onOpenMilestones,
   onCheckHomework,
 }: Props) {
   const routines = state.routines.filter((routine) => !routine.archived);
@@ -159,11 +163,15 @@ export function TodayView({
   const homeworkLeft = homework.filter(
     (item) => !homeworkDone(state.ptHomeworkChecks, item.id, state.today),
   ).length;
+  const milestone = milestoneDue(state);
 
-  const [groupId, setGroupId] = useState<GroupId>(() => initialGroupId(state, groups));
+  const suggestion = suggestedToday(state, routines);
+  const [groupId, setGroupId] = useState<GroupId>(
+    () => suggestion?.group ?? initialGroupId(state, groups),
+  );
   const selectedGroup = groups.find((group) => group.id === groupId) ?? groups[0];
-  const [routineId, setRoutineId] = useState(() =>
-    initialRoutineId(state, selectedGroup?.routines ?? []),
+  const [routineId, setRoutineId] = useState(
+    () => suggestion?.routineId ?? initialRoutineId(state, selectedGroup?.routines ?? []),
   );
   const [drillsOpen, setDrillsOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -189,12 +197,18 @@ export function TodayView({
             Stay <em>mid-range.</em>
           </h1>
           <p className="lede today-hero-lede">
-            Soft knees, quiet ribs. Stop any drill that tingles, pops, or feels loose.
+            Soft knees, quiet ribs. Stop if anything tingles or pops.
           </p>
         </div>
       </section>
 
       <div className="today-layout">
+      {milestone.due ? (
+        <button type="button" className="milestone-due" onClick={onOpenMilestones}>
+          Milestone due · {milestone.reason}
+        </button>
+      ) : null}
+
       <section className="stat-row today-stats">
         <div className="glass stat">
           <span>Streak</span>
@@ -223,18 +237,20 @@ export function TodayView({
           {groups.map((group) => {
             const done = groupDoneToday(state, group.routines);
             const selected = group.id === selectedGroup?.id;
+            const recommended = suggestion?.group === group.id;
             return (
               <button
                 key={group.id}
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                aria-label={`${group.title}${done ? ", done today" : ""}`}
+                aria-label={`${group.title}${done ? ", done today" : ""}${recommended ? ", recommended" : ""}`}
                 className="session-tab"
                 onClick={() => selectGroup(group)}
               >
                 <span className="session-tab-kicker">{group.kicker}</span>
                 <span className="session-tab-label">{group.label}</span>
+                {recommended ? <span className="session-rec">Recommended</span> : null}
                 {done ? (
                   <span className="session-check" aria-hidden="true">
                     ✓
@@ -250,6 +266,7 @@ export function TodayView({
         <RoutineCard
           routine={selectedRoutine}
           phaseRoutines={selectedGroup && selectedGroup.routines.length > 1 ? selectedGroup.routines : []}
+          recommendedId={suggestion?.routineId ?? ""}
           state={state}
           busy={busy}
           drillsOpen={drillsOpen}
@@ -362,6 +379,7 @@ function durationLabel(routine: Routine) {
 function RoutineCard({
   routine,
   phaseRoutines,
+  recommendedId,
   state,
   busy,
   drillsOpen,
@@ -371,6 +389,7 @@ function RoutineCard({
 }: {
   routine: Routine;
   phaseRoutines: Routine[];
+  recommendedId: string;
   state: AppState;
   busy: boolean;
   drillsOpen: boolean;
@@ -384,7 +403,7 @@ function RoutineCard({
     routine.slug === "scapula-neck" || routine.phase === 2
       ? scapulaRecommendation(state, routine)
       : null;
-  const summary = session?.completed && !recommendation ? "Completed today" : durationLabel(routine);
+  const summary = durationLabel(routine);
   const doneSets = session?.items.filter((item) => item.completed).length ?? 0;
   const totalSets = session?.items.length ?? 0;
   return (
@@ -405,12 +424,19 @@ function RoutineCard({
               >
                 {phaseRoutineLabel(item)}
                 {done ? <span aria-hidden="true"> ✓</span> : null}
+                {item.id === recommendedId ? <span className="session-sub-rec">Recommended</span> : null}
               </button>
             );
           })}
         </div>
       ) : null}
-      <div className="routine-media today-routine-media">
+      <div
+        className={
+          routine.slug === AIRPLANE_SLUG
+            ? "routine-media today-routine-media today-routine-media-airplane"
+            : "routine-media today-routine-media"
+        }
+      >
         <Image src={routineImage(routine.slug)} alt="" fill sizes="(max-width: 760px) 100vw, 760px" />
         <div className="scrim" />
         <div className="media-copy">
@@ -424,19 +450,26 @@ function RoutineCard({
                   : routine.phase === 1
                     ? "Phase 1"
                     : "Custom"}{" "}
-            · {exercises.length} drills
+            · <span className="today-drill-count">{exercises.length} drills</span>
           </p>
           <h2 className="display today-routine-title">{routine.name}</h2>
         </div>
       </div>
       <div className="routine-body">
-        <p className="today-cadence">{cadenceTag(routine)}</p>
-        <p className="lede today-routine-summary">{summary}</p>
+        <div className="today-meta">
+          <p className="today-cadence">{cadenceTag(routine)}</p>
+          <p className="lede today-routine-summary">{summary}</p>
+        </div>
         {recommendation ? (
           <p className="today-phase2-note">{recommendation.label}</p>
         ) : null}
         {routine.phase === 2 ? (
           <p className="today-phase2-note">Space around Monday runs and tennis.</p>
+        ) : null}
+        {session?.completed ? (
+          <p className="lede" style={{ marginTop: 4 }}>
+            Completed today
+          </p>
         ) : null}
         {session && !session.completed ? (
           <p className="lede" style={{ marginTop: 4 }}>
@@ -468,12 +501,29 @@ function RoutineCard({
         </button>
         {drillsOpen ? (
           <ul className="today-drill-list">
-            {exercises.map((exercise) => (
-              <li key={exercise.id} className="exercise-row">
-                <span>{exercise.name}</span>
-                <span>{prescriptionLabel(exercise)}</span>
-              </li>
-            ))}
+            {exercises.map((exercise, index) => {
+              const previous = exercises[index - 1]?.name ?? "";
+              const showIso =
+                exercise.name === "Seated Soft-Knee Quad Set" &&
+                previous !== "Seated Soft-Knee Quad Set";
+              const showGoata =
+                AIRPLANE_GOATA_DRILLS.includes(
+                  exercise.name as (typeof AIRPLANE_GOATA_DRILLS)[number],
+                ) &&
+                !AIRPLANE_GOATA_DRILLS.includes(
+                  previous as (typeof AIRPLANE_GOATA_DRILLS)[number],
+                );
+              return (
+                <li key={exercise.id}>
+                  {showIso ? <p className="kicker today-drill-group">Knee and leg isometrics</p> : null}
+                  {showGoata ? <p className="kicker today-drill-group">GOATA airplane</p> : null}
+                  <div className="exercise-row">
+                    <span>{exercise.name}</span>
+                    <span>{prescriptionLabel(exercise)}</span>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         ) : null}
       </div>

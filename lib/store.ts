@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql, withTransaction } from "./db";
 import {
+  AIRPLANE_ADDED_DRILLS,
   AIRPLANE_SLUG,
   DEFAULT_ROUTINES,
   GOATA_SLUG,
@@ -15,6 +16,7 @@ import type {
   Exercise,
   ExerciseUnit,
   LoadUnit,
+  Milestone,
   Profile,
   PtHomework,
   PtHomeworkCheck,
@@ -135,6 +137,16 @@ type HomeworkCheckRow = {
   homework_id: string;
   check_date: string;
   completed: boolean;
+};
+
+type MilestoneRow = {
+  id: string;
+  checkin_date: string;
+  balance_left: number;
+  balance_right: number;
+  pelvic_control: number;
+  note: string;
+  photo_jpeg: string | null;
 };
 
 const ROUTINE_COLUMNS =
@@ -366,6 +378,19 @@ export async function ensureCatalog(ownerKey: string) {
   await ensureCatalogRoutine(ownerKey, GOATA_SLUG);
   await ensureCatalogRoutine(ownerKey, AIRPLANE_SLUG);
   await ensureCatalogExercise(ownerKey, PHASE2_SLUG, WALL_PRESS_NAME);
+  for (const drill of AIRPLANE_ADDED_DRILLS) {
+    await ensureCatalogExercise(ownerKey, AIRPLANE_SLUG, drill);
+  }
+  await sql(
+    `update routines
+     set description = $1, duration_min = 15
+     where owner_key = $2 and slug = $3 and duration_min = 8`,
+    [
+      "About 15 minutes. Seat-friendly APT drills for travel, plus quiet knee and leg isometrics and two GOATA airplane drills. Mid-range only.",
+      ownerKey,
+      AIRPLANE_SLUG,
+    ],
+  );
 }
 
 async function ensureCatalogExercise(
@@ -478,6 +503,7 @@ export async function loadState(
     visitRows,
     homeworkRows,
     homeworkCheckRows,
+    milestoneRows,
   ] = await Promise.all([
       sql<ProfileRow>(
         "select display_name, rest_seconds, block_start from profiles where owner_key = $1",
@@ -535,6 +561,11 @@ export async function loadState(
       sql<HomeworkCheckRow>(
         `select homework_id, check_date, completed
          from pt_homework_checks where owner_key = $1 order by check_date desc`,
+        [ownerKey],
+      ),
+      sql<MilestoneRow>(
+        `select id, checkin_date, balance_left, balance_right, pelvic_control, note, photo_jpeg
+         from milestones where owner_key = $1 order by checkin_date desc, created_at desc`,
         [ownerKey],
       ),
     ]);
@@ -634,6 +665,16 @@ export async function loadState(
     completed: Boolean(row.completed),
   }));
 
+  const milestones: Milestone[] = milestoneRows.map((row) => ({
+    id: row.id,
+    date: row.checkin_date,
+    balanceLeft: Number(row.balance_left),
+    balanceRight: Number(row.balance_right),
+    pelvicControl: Number(row.pelvic_control),
+    note: row.note,
+    photoJpeg: row.photo_jpeg,
+  }));
+
   return {
     viewer,
     today,
@@ -645,6 +686,7 @@ export async function loadState(
     ptVisits,
     ptHomework,
     ptHomeworkChecks,
+    milestones,
   };
 }
 
@@ -1079,6 +1121,7 @@ export async function exportBackup(ownerKey: string, today: string, viewer: View
     ptVisits: state.ptVisits,
     ptHomework: state.ptHomework,
     ptHomeworkChecks: state.ptHomeworkChecks,
+    milestones: state.milestones,
   };
   return payload;
 }
@@ -1102,13 +1145,15 @@ export async function importBackup(ownerKey: string, raw: unknown) {
   const ptVisits = Array.isArray(data.ptVisits) ? data.ptVisits : [];
   const ptHomework = Array.isArray(data.ptHomework) ? data.ptHomework : [];
   const ptHomeworkChecks = Array.isArray(data.ptHomeworkChecks) ? data.ptHomeworkChecks : [];
+  const milestones = Array.isArray(data.milestones) ? data.milestones : [];
 
   if (
     routines.length > 30 ||
     exercises.length > 200 ||
     sessions.length > 2000 ||
     ptVisits.length > 500 ||
-    ptHomework.length > 80
+    ptHomework.length > 80 ||
+    milestones.length > 80
   ) {
     throw new Error("Backup is too large");
   }
@@ -1130,6 +1175,7 @@ export async function importBackup(ownerKey: string, raw: unknown) {
     await query("delete from pt_homework_checks where owner_key = $1", [ownerKey]);
     await query("delete from pt_homework where owner_key = $1", [ownerKey]);
     await query("delete from pt_visits where owner_key = $1", [ownerKey]);
+    await query("delete from milestones where owner_key = $1", [ownerKey]);
 
     await query(
       `insert into profiles (owner_key, display_name, rest_seconds, block_start)
@@ -1343,6 +1389,28 @@ export async function importBackup(ownerKey: string, raw: unknown) {
         [ownerKey, homeworkId, String(row.date ?? ""), Boolean(row.completed)],
       );
     }
+
+    for (const item of milestones) {
+      const row = asRecord(item);
+      const photo = typeof row.photoJpeg === "string" ? row.photoJpeg : null;
+      await query(
+        `insert into milestones
+          (id, owner_key, checkin_date, balance_left, balance_right, pelvic_control, note, photo_jpeg)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          String(row.id ?? randomUUID()),
+          ownerKey,
+          String(row.date ?? ""),
+          Number(row.balanceLeft ?? 0),
+          Number(row.balanceRight ?? 0),
+          Number(row.pelvicControl ?? 3),
+          String(row.note ?? ""),
+          photo && photo.startsWith("data:image/jpeg;base64,") && photo.length <= 180_000
+            ? photo
+            : null,
+        ],
+      );
+    }
   });
 }
 
@@ -1459,6 +1527,95 @@ export async function archivePtHomework(ownerKey: string, id: string) {
     [ownerKey, id],
   );
   if (updated.length === 0) throw new Error("Homework not found");
+}
+
+export async function saveMilestone(
+  ownerKey: string,
+  input: {
+    id?: string;
+    date: string;
+    balanceLeft: number;
+    balanceRight: number;
+    pelvicControl: number;
+    note: string;
+    photoJpeg?: string | null;
+  },
+) {
+  const existing = input.id
+    ? (
+        await sql<{ id: string; photo_jpeg: string | null }>(
+          "select id, photo_jpeg from milestones where owner_key = $1 and id = $2",
+          [ownerKey, input.id],
+        )
+      )[0]
+    : (
+        await sql<{ id: string; photo_jpeg: string | null }>(
+          "select id, photo_jpeg from milestones where owner_key = $1 and checkin_date = $2",
+          [ownerKey, input.date],
+        )
+      )[0];
+
+  const photoJpeg =
+    input.photoJpeg === undefined ? (existing?.photo_jpeg ?? null) : input.photoJpeg;
+
+  if (existing) {
+    await sql(
+      `update milestones
+       set checkin_date = $1, balance_left = $2, balance_right = $3, pelvic_control = $4,
+           note = $5, photo_jpeg = $6
+       where owner_key = $7 and id = $8`,
+      [
+        input.date,
+        input.balanceLeft,
+        input.balanceRight,
+        input.pelvicControl,
+        input.note,
+        photoJpeg,
+        ownerKey,
+        existing.id,
+      ],
+    );
+    return existing.id;
+  }
+
+  const count = await sql<{ n: string | number }>(
+    "select count(*)::int as n from milestones where owner_key = $1",
+    [ownerKey],
+  );
+  if (Number(count[0]?.n ?? 0) >= 80) throw new Error("Too many milestone check-ins");
+  const id = randomUUID();
+  await sql(
+    `insert into milestones
+      (id, owner_key, checkin_date, balance_left, balance_right, pelvic_control, note, photo_jpeg)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      id,
+      ownerKey,
+      input.date,
+      input.balanceLeft,
+      input.balanceRight,
+      input.pelvicControl,
+      input.note,
+      photoJpeg,
+    ],
+  );
+  return id;
+}
+
+export async function deleteMilestone(ownerKey: string, id: string) {
+  const deleted = await sql<{ id: string }>(
+    "delete from milestones where owner_key = $1 and id = $2 returning id",
+    [ownerKey, id],
+  );
+  if (deleted.length === 0) throw new Error("Milestone not found");
+}
+
+export async function deleteMilestonePhoto(ownerKey: string, id: string) {
+  const updated = await sql<{ id: string }>(
+    "update milestones set photo_jpeg = null where owner_key = $1 and id = $2 returning id",
+    [ownerKey, id],
+  );
+  if (updated.length === 0) throw new Error("Milestone not found");
 }
 
 export async function setPtHomeworkCheck(

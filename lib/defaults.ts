@@ -28,6 +28,16 @@ export const PHASE2_SLUG = "structural-strength";
 export const GOATA_SLUG = "daily-goata";
 export const AIRPLANE_SLUG = "apt-airplane";
 export const WALL_PRESS_NAME = "Wall-Press Lateral Hip Isometric";
+export const AIRPLANE_GOATA_DRILLS = [
+  "Seated Outside-Edge Foot Presses",
+  "Standing Back-Chain Stance Hold",
+] as const;
+export const AIRPLANE_ADDED_DRILLS = [
+  "Seated Soft-Knee Quad Set",
+  "Seated Heel-Raise Calf Press",
+  "Seated Outward Knee Press",
+  ...AIRPLANE_GOATA_DRILLS,
+] as const;
 export const PT_CLEARANCE_NOTE =
   "Ask your hypermobility PT to clear gentle deep neck flexor / lower-trap work before adding direct neck drills (given prone-extension numbness).";
 export const GOATA_SAFETY =
@@ -199,10 +209,10 @@ export const DEFAULT_ROUTINES: DefaultRoutine[] = [
     slug: AIRPLANE_SLUG,
     name: "APT Airplane",
     description:
-      "About 8 minutes. Seat-friendly APT drills for travel: pelvic tilts, heel-drag glute squeezes, and a tray-table serratus reach. Mid-range only.",
+      "About 15 minutes. Seat-friendly APT drills for travel, plus quiet knee and leg isometrics and two GOATA airplane drills. Mid-range only.",
     cadence: "daily",
     weeklyTarget: 7,
-    durationMin: 8,
+    durationMin: 15,
     phase: 1,
     exercises: [
       {
@@ -233,6 +243,51 @@ export const DEFAULT_ROUTINES: DefaultRoutine[] = [
         holdSeconds: 0,
         unit: "reps",
         perSide: false,
+      },
+      {
+        name: "Seated Soft-Knee Quad Set",
+        cue: "Sit tall with the knee softly bent, never locked straight. Gently tighten the front of the thigh and hold, then soften. Stop if the knee pinches or the joint wants to snap straight.",
+        sets: 2,
+        reps: 1,
+        holdSeconds: 20,
+        unit: "hold",
+        perSide: true,
+      },
+      {
+        name: "Seated Heel-Raise Calf Press",
+        cue: "Keep the balls of the feet on the floor and lift the heels only a little. Hold that quiet calf press without pointing hard or locking the knees.",
+        sets: 2,
+        reps: 1,
+        holdSeconds: 20,
+        unit: "hold",
+        perSide: false,
+      },
+      {
+        name: "Seated Outward Knee Press",
+        cue: "Place the hands or a rolled jacket outside the knees. Press the knees gently outward into that light resistance, keeping both knees soft and the pelvis quiet.",
+        sets: 2,
+        reps: 1,
+        holdSeconds: 20,
+        unit: "hold",
+        perSide: false,
+      },
+      {
+        name: "Seated Outside-Edge Foot Presses",
+        cue: "Sit tall and gently load the 4th and 5th toes and the outside edge of both feet into the floor. Keep the knees soft and the pressure quiet.",
+        sets: 2,
+        reps: 1,
+        holdSeconds: 30,
+        unit: "hold",
+        perSide: false,
+      },
+      {
+        name: "Standing Back-Chain Stance Hold",
+        cue: "When you can stand near the galley: soft micro-bent knees, never locked back, weight on the outside edge of the foot, tall neutral spine and neck. Hold 30 seconds per side.",
+        sets: 2,
+        reps: 1,
+        holdSeconds: 30,
+        unit: "hold",
+        perSide: true,
       },
     ],
   },
