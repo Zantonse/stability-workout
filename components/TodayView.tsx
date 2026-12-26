@@ -38,7 +38,7 @@ type SessionGroup = {
 
 function cadenceTag(routine: Routine) {
   if (routine.slug === AIRPLANE_SLUG) return "Travel / Seat";
-  if (routine.slug === GOATA_SLUG) return "Daily · 2–3 min";
+  if (routine.slug === GOATA_SLUG) return "Daily";
   if (routine.phase === 2 || routine.slug === "scapula-neck") return "2–3× / week";
   if (routine.slug === "daily-apt" || routine.phase === 1) return "Daily";
   return routine.cadence === "daily" ? "Daily" : "2–3× / week";
@@ -246,44 +246,18 @@ export function TodayView({
         </div>
       ) : null}
 
-      {selectedGroup && selectedGroup.routines.length > 1 ? (
-        <div className="session-subs" role="tablist" aria-label={`${selectedGroup.kicker} sessions`}>
-          {selectedGroup.routines.map((routine) => {
-            const done = routineDoneToday(state, routine);
-            const selected = routine.id === selectedRoutine?.id;
-            return (
-              <button
-                key={routine.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                className="session-sub"
-                onClick={() => {
-                  setRoutineId(routine.id);
-                  setDrillsOpen(false);
-                }}
-              >
-                {routine.slug === "daily-apt"
-                  ? "APT"
-                  : routine.slug === "scapula-neck"
-                    ? "Scapula"
-                    : routine.slug === AIRPLANE_SLUG
-                      ? "Airplane"
-                      : routine.name}
-                {done ? <span aria-hidden="true"> ✓</span> : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-
       {selectedRoutine ? (
         <RoutineCard
           routine={selectedRoutine}
+          phaseRoutines={selectedGroup && selectedGroup.routines.length > 1 ? selectedGroup.routines : []}
           state={state}
           busy={busy}
           drillsOpen={drillsOpen}
           onToggleDrills={() => setDrillsOpen((open) => !open)}
+          onSelectRoutine={(id) => {
+            setRoutineId(id);
+            setDrillsOpen(false);
+          }}
           onStart={onStart}
         />
       ) : null}
@@ -373,19 +347,35 @@ export function TodayView({
   );
 }
 
+function phaseRoutineLabel(routine: Routine) {
+  if (routine.slug === "daily-apt") return "APT";
+  if (routine.slug === "scapula-neck") return "Scapula";
+  if (routine.slug === AIRPLANE_SLUG) return "Airplane";
+  return routine.name;
+}
+
+function durationLabel(routine: Routine) {
+  if (routine.slug === GOATA_SLUG) return "~2–3 min";
+  return `~${routine.durationMin} min`;
+}
+
 function RoutineCard({
   routine,
+  phaseRoutines,
   state,
   busy,
   drillsOpen,
   onToggleDrills,
+  onSelectRoutine,
   onStart,
 }: {
   routine: Routine;
+  phaseRoutines: Routine[];
   state: AppState;
   busy: boolean;
   drillsOpen: boolean;
   onToggleDrills: () => void;
+  onSelectRoutine: (routineId: string) => void;
   onStart: (routineId: string, date: string) => Promise<void>;
 }) {
   const session = sessionOnDate(state.sessions, routine.id, state.today);
@@ -393,24 +383,33 @@ function RoutineCard({
   const recommendation =
     routine.slug === "scapula-neck" || routine.phase === 2
       ? scapulaRecommendation(state, routine)
-      : session?.completed
-        ? { label: "Completed today", ready: false }
-        : {
-            label:
-              routine.slug === GOATA_SLUG
-                ? "Daily · about 2–3 minutes"
-                : routine.slug === AIRPLANE_SLUG
-                  ? "Seat-friendly · about 8 minutes"
-                  : "Daily · about 10 minutes",
-            ready: true,
-          };
+      : null;
+  const summary = session?.completed && !recommendation ? "Completed today" : durationLabel(routine);
   const doneSets = session?.items.filter((item) => item.completed).length ?? 0;
   const totalSets = session?.items.length ?? 0;
-  const duration =
-    routine.slug === GOATA_SLUG ? "2–3 min" : `${routine.durationMin} min`;
-
   return (
     <section className="glass routine today-routine">
+      {phaseRoutines.length > 1 ? (
+        <div className="session-subs" role="tablist" aria-label="Phase 1 sessions">
+          {phaseRoutines.map((item) => {
+            const done = routineDoneToday(state, item);
+            const selected = item.id === routine.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                className="session-sub"
+                onClick={() => onSelectRoutine(item.id)}
+              >
+                {phaseRoutineLabel(item)}
+                {done ? <span aria-hidden="true"> ✓</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       <div className="routine-media today-routine-media">
         <Image src={routineImage(routine.slug)} alt="" fill sizes="(max-width: 760px) 100vw, 760px" />
         <div className="scrim" />
@@ -425,14 +424,17 @@ function RoutineCard({
                   : routine.phase === 1
                     ? "Phase 1"
                     : "Custom"}{" "}
-            · {duration} · {exercises.length} drills
+            · {exercises.length} drills
           </p>
           <h2 className="display today-routine-title">{routine.name}</h2>
         </div>
       </div>
       <div className="routine-body">
         <p className="today-cadence">{cadenceTag(routine)}</p>
-        <p className="lede today-routine-summary">{recommendation.label}</p>
+        <p className="lede today-routine-summary">{summary}</p>
+        {recommendation ? (
+          <p className="today-phase2-note">{recommendation.label}</p>
+        ) : null}
         {routine.phase === 2 ? (
           <p className="today-phase2-note">Space around Monday runs and tennis.</p>
         ) : null}

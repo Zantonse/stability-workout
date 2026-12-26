@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DrillDiagram } from "@/components/DrillDiagram";
 import { AIRPLANE_SLUG, GOATA_SAFETY, GOATA_SLUG } from "@/lib/defaults";
 import { unitLabel } from "@/lib/stats";
@@ -27,15 +27,23 @@ function groupSetItems(items: SessionItem[]) {
   return groups;
 }
 
+const SWITCHER_ORDER = ["daily-apt", "scapula-neck", AIRPLANE_SLUG, "structural-strength", GOATA_SLUG];
+
 function runnerSwitcher(routines: Routine[]) {
-  return routines.filter(
-    (item) =>
-      !item.archived &&
-      (item.phase === 1 ||
-        item.phase === 2 ||
-        item.phase === 3 ||
-        item.slug === GOATA_SLUG),
-  );
+  return routines
+    .filter(
+      (item) =>
+        !item.archived &&
+        (item.phase === 1 ||
+          item.phase === 2 ||
+          item.phase === 3 ||
+          item.slug === GOATA_SLUG),
+    )
+    .sort((a, b) => {
+      const ai = SWITCHER_ORDER.indexOf(a.slug);
+      const bi = SWITCHER_ORDER.indexOf(b.slug);
+      return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+    });
 }
 
 function switcherLabel(routine: Routine) {
@@ -75,9 +83,19 @@ export function WorkoutRunner({
   const [notes, setNotes] = useState(session.notes);
   const [exerciseNotes, setExerciseNotes] = useState(session.exerciseNotes);
   const [openCue, setOpenCue] = useState<string | null>(null);
+  const [openNotes, setOpenNotes] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const [exerciseId, note] of Object.entries(session.exerciseNotes)) {
+      if (note.trim()) initial[exerciseId] = true;
+    }
+    return initial;
+  });
+  const [activeDrill, setActiveDrill] = useState(0);
   const [restLeft, setRestLeft] = useState<number | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [safety, setSafety] = useState<SafetyStatus>(session.safety ?? "pain_free");
+  const drillRefs = useRef<Record<string, HTMLElement | null>>({});
+  const switcherRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (restLeft == null) return;
@@ -141,6 +159,20 @@ export function WorkoutRunner({
   }
 
   const completedCount = items.filter((item) => item.completed).length;
+  const onLastDrill = activeDrill >= Math.max(grouped.length - 1, 0);
+
+  function goNextDrill() {
+    const nextIndex = activeDrill + 1;
+    if (nextIndex >= grouped.length) {
+      setFinishing(true);
+      return;
+    }
+    const nextId = grouped[nextIndex]?.[0];
+    setActiveDrill(nextIndex);
+    if (nextId) {
+      drillRefs.current[nextId]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
   const hero =
     routine?.slug === "scapula-neck"
       ? "/images/scapula-wall.jpg"
@@ -153,11 +185,16 @@ export function WorkoutRunner({
           : "/images/runner-studio.jpg";
   const switcher = runnerSwitcher(state.routines);
 
+  useEffect(() => {
+    const selected = switcherRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    selected?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [routine?.id]);
+
   return (
     <div className="runner">
       <div
         className="runner-inner"
-        style={{ paddingBottom: restLeft != null ? 210 : 140 }}
+        style={{ paddingBottom: restLeft != null ? 210 : 168 }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
           <button
@@ -184,7 +221,7 @@ export function WorkoutRunner({
           </div>
         </section>
         {switcher.length > 1 ? (
-          <div className="runner-switch" role="tablist" aria-label="Today’s sessions">
+          <div ref={switcherRef} className="runner-switch" role="tablist" aria-label="Today’s sessions">
             {switcher.map((item) => (
               <button
                 key={item.id}
@@ -210,15 +247,39 @@ export function WorkoutRunner({
         </p>
 
         <div style={{ marginTop: 18, display: "grid", gap: 14 }}>
-          {grouped.map(([exerciseId, exerciseItems]) => {
+          {grouped.map(([exerciseId, exerciseItems], drillIndex) => {
             const exercise = routine?.exercises.find((item) => item.id === exerciseId);
             const cue = exercise?.cue ?? "";
             const unit = exerciseItems[0]?.unit ?? "reps";
+            const noteOpen = Boolean(openNotes[exerciseId]);
             return (
-              <section key={exerciseId} className="glass" style={{ padding: 16 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+              <section
+                key={exerciseId}
+                ref={(node) => {
+                  drillRefs.current[exerciseId] = node;
+                }}
+                className="glass runner-drill"
+                style={{ padding: 16 }}
+              >
+                <div className="runner-drill-head">
                   <div>
-                    <h2 style={{ margin: 0, fontSize: 18 }}>{exerciseItems[0]?.exerciseName}</h2>
+                    <div className="runner-title-row">
+                      <h2>{exerciseItems[0]?.exerciseName}</h2>
+                      {cue ? (
+                        <button
+                          type="button"
+                          className="cue-pill"
+                          aria-expanded={openCue === exerciseId}
+                          onClick={() =>
+                            setOpenCue((current) =>
+                              current === exerciseId ? null : exerciseId,
+                            )
+                          }
+                        >
+                          {openCue === exerciseId ? "Hide cue" : "Form cue"}
+                        </button>
+                      ) : null}
+                    </div>
                     <p className="lede" style={{ marginTop: 4 }}>
                       {unit === "hold"
                         ? `${
@@ -236,20 +297,6 @@ export function WorkoutRunner({
                           }`}
                     </p>
                   </div>
-                  {cue ? (
-                    <button
-                      type="button"
-                      className="btn-ghost"
-                      style={{ width: "auto", minHeight: 48, padding: "0 14px", whiteSpace: "nowrap" }}
-                      onClick={() =>
-                        setOpenCue((current) =>
-                          current === exerciseId ? null : exerciseId,
-                        )
-                      }
-                    >
-                      {openCue === exerciseId ? "Hide cue" : "Form cue"}
-                    </button>
-                  ) : null}
                 </div>
                 <DrillDiagram name={exerciseItems[0]?.exerciseName ?? ""} />
                 {openCue === exerciseId ? (
@@ -471,21 +518,34 @@ export function WorkoutRunner({
                   })}
                 </div>
 
-                <label style={{ display: "block", marginTop: 12, fontSize: 14 }}>
-                  Exercise notes
-                  <input
-                    value={exerciseNotes[exerciseId] ?? ""}
-                    onChange={(event) =>
-                      setExerciseNotes((current) => ({
-                        ...current,
-                        [exerciseId]: event.target.value,
-                      }))
-                    }
-                    onBlur={() => void persist()}
-                    className="field"
-                    placeholder="How it felt, range, or a cue that helped"
-                  />
-                </label>
+                {noteOpen ? (
+                  <label className="runner-note">
+                    Exercise notes
+                    <input
+                      value={exerciseNotes[exerciseId] ?? ""}
+                      onChange={(event) =>
+                        setExerciseNotes((current) => ({
+                          ...current,
+                          [exerciseId]: event.target.value,
+                        }))
+                      }
+                      onBlur={() => void persist()}
+                      className="field"
+                      placeholder="How it felt, range, or a cue that helped"
+                    />
+                  </label>
+                ) : (
+                  <button
+                    type="button"
+                    className="note-toggle"
+                    onClick={() => {
+                      setActiveDrill(drillIndex);
+                      setOpenNotes((current) => ({ ...current, [exerciseId]: true }));
+                    }}
+                  >
+                    Add note
+                  </button>
+                )}
               </section>
             );
           })}
@@ -502,16 +562,44 @@ export function WorkoutRunner({
           />
         </label>
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => setFinishing(true)}
-          className="btn-ink"
-          style={{ marginTop: 18 }}
-        >
-          Finish session
-        </button>
       </div>
+
+      {restLeft == null && !finishing ? (
+        <div className="runner-dock">
+          <div className="runner-dock-inner">
+            <div className="runner-progress-meta">
+              <span>
+                {completedCount} / {items.length} sets checked
+              </span>
+            </div>
+            <div
+              className="runner-progress"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={items.length}
+              aria-valuenow={completedCount}
+              aria-label="Sets checked"
+            >
+              <span
+                style={{
+                  width: `${items.length === 0 ? 0 : (completedCount / items.length) * 100}%`,
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn-primary runner-dock-btn"
+              disabled={busy}
+              onClick={() => {
+                if (onLastDrill) setFinishing(true);
+                else goNextDrill();
+              }}
+            >
+              {onLastDrill ? "Finish session" : "Next drill"}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {restLeft != null ? (
         <div
