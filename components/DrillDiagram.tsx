@@ -31,6 +31,7 @@ const CAPTIONS: Record<string, string> = {
   "Seated Heel-Raise Calf Press": "Lift the heels a little and hold; knees stay soft.",
   "Seated Outward Knee Press": "Press the knees lightly outward; do not lock them.",
   "Seated Outside-Edge Foot Presses": "Load the outer feet and 4th–5th toes.",
+  "Seated Headrest Neck Nod": "Tiny supported nod; eyes stay level, head stays on the headrest.",
   "Wall-Press Lateral Hip Isometric": "Press outer knee steadily into wall.",
 };
 
@@ -1182,6 +1183,70 @@ function WallPressPose({ x, pressed }: { x: number; pressed: boolean }) {
   );
 }
 
+function SeatedHeadrestNod() {
+  return (
+    <Frame
+      wide
+      label="Seated headrest neck nod in an airplane seat. The back of the head rests lightly on the headrest, then makes a tiny yes nod without looking up."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <PanelShift x={0}>
+        <HeadrestSeat />
+        <HeadrestPose nodded={false} />
+      </PanelShift>
+      <PanelShift x={172}>
+        <HeadrestSeat />
+        <HeadrestPose nodded />
+        <Arrow x1={64} y1={20} x2={54} y2={36} strong />
+      </PanelShift>
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function HeadrestSeat() {
+  return (
+    <>
+      <Floor x1={18} x2={154} y={118} />
+      <Bone x1={32} y1={22} x2={32} y2={86} color={MUTED} width={2} />
+      <rect x={26} y={18} width={12} height={16} rx={3} stroke={MUTED} strokeWidth={1.6} />
+      <Bone x1={32} y1={86} x2={92} y2={86} color={MUTED} width={2} />
+      <Bone x1={92} y1={86} x2={92} y2={118} color={MUTED} width={1.6} />
+    </>
+  );
+}
+
+function HeadrestPose({ nodded }: { nodded: boolean }) {
+  const headX = nodded ? 44 : 41;
+  const headY = nodded ? 32 : 27;
+  return (
+    <>
+      {nodded ? <circle cx={41} cy={27} r={7} stroke={DIM} strokeWidth={1.6} strokeDasharray="3 3" /> : null}
+      <Head cx={headX} cy={headY} />
+      <Bone
+        x1={headX + 4}
+        y1={nodded ? headY + 1 : headY - 1}
+        x2={headX + 8}
+        y2={nodded ? headY + 1 : headY - 1}
+        color={ACCENT}
+        width={1.6}
+      />
+      <Bone x1={nodded ? 42 : 41} y1={headY + 7} x2={54} y2={44} />
+      <Bone x1={54} y1={44} x2={52} y2={82} />
+      <Bone x1={52} y1={82} x2={78} y2={86} />
+      <Bone x1={78} y1={86} x2={86} y2={114} />
+      <Bone x1={86} y1={114} x2={104} y2={114} />
+      <Bone x1={54} y1={56} x2={74} y2={74} />
+      <Bone x1={74} y1={74} x2={88} y2={78} />
+    </>
+  );
+}
+
 const DIAGRAMS: Record<string, () => ReactNode> = {
   "90/90 Hamstring Tilt Breathing": HamstringBreathing,
   "Posterior-Tilt Glute Bridges": GluteBridge,
@@ -1204,5 +1269,6 @@ const DIAGRAMS: Record<string, () => ReactNode> = {
   "Seated Heel-Raise Calf Press": SeatedHeelRaise,
   "Seated Outward Knee Press": SeatedKneePress,
   "Seated Outside-Edge Foot Presses": SeatedOutsideEdgePress,
+  "Seated Headrest Neck Nod": SeatedHeadrestNod,
   "Wall-Press Lateral Hip Isometric": WallPressHip,
 };

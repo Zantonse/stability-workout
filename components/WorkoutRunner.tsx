@@ -3,7 +3,13 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DrillDiagram } from "@/components/DrillDiagram";
-import { AIRPLANE_GOATA_DRILLS, AIRPLANE_SLUG, GOATA_SAFETY, GOATA_SLUG } from "@/lib/defaults";
+import {
+  AIRPLANE_GOATA_DRILLS,
+  AIRPLANE_SLUG,
+  drillBenefit,
+  GOATA_SAFETY,
+  GOATA_SLUG,
+} from "@/lib/defaults";
 import { aptStreak, lastDrillMemory, unitLabel } from "@/lib/stats";
 import type { AppState, Routine, SafetyStatus, Session, SessionItem } from "@/lib/types";
 
@@ -355,6 +361,7 @@ export function WorkoutRunner({
             if (!showAll && drillIndex !== activeDrill) return null;
             const exercise = routine?.exercises.find((item) => item.id === exerciseId);
             const cue = exercise?.cue ?? "";
+            const benefit = drillBenefit(exercise?.name ?? exerciseItems[0]?.exerciseName);
             const unit = exerciseItems[0]?.unit ?? "reps";
             const noteOpen = Boolean(openNotes[exerciseId]);
             const memory = lastDrillMemory(state, exerciseId, session.id);
@@ -376,7 +383,7 @@ export function WorkoutRunner({
                     ) : null}
                     <div className="runner-title-row">
                       <h2>{exerciseItems[0]?.exerciseName}</h2>
-                      {cue ? (
+                      {cue || benefit ? (
                         <button
                           type="button"
                           className="cue-pill"
@@ -412,18 +419,15 @@ export function WorkoutRunner({
                 </div>
                 <DrillDiagram name={exerciseItems[0]?.exerciseName ?? ""} />
                 {openCue === exerciseId ? (
-                  <p
-                    style={{
-                      margin: "12px 0 0",
-                      padding: 12,
-                      borderRadius: 16,
-                      background: "rgba(255,255,255,0.04)",
-                      lineHeight: 1.55,
-                      fontSize: 14,
-                    }}
-                  >
-                    {cue}
-                  </p>
+                  <div className="runner-cue">
+                    {cue ? <p>{cue}</p> : null}
+                    {benefit ? (
+                      <div className="runner-benefit">
+                        <p className="kicker">Why this helps</p>
+                        <p>{benefit}</p>
+                      </div>
+                    ) : null}
+                  </div>
                 ) : null}
 
                 {unit !== "habit" && unit !== "hold" ? (
