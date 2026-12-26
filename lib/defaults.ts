@@ -26,6 +26,10 @@ export type DefaultRoutine = {
 
 export const PHASE2_SLUG = "structural-strength";
 export const GOATA_SLUG = "daily-goata";
+export const AIRPLANE_SLUG = "apt-airplane";
+export const WALL_PRESS_NAME = "Wall-Press Lateral Hip Isometric";
+export const PT_CLEARANCE_NOTE =
+  "Ask your hypermobility PT to clear gentle deep neck flexor / lower-trap work before adding direct neck drills (given prone-extension numbness).";
 export const GOATA_SAFETY =
   "Hypermobility-safe GOATA groundwork — mid-range only. Skip deep passive bow hip stretches and fast single-knee cornering/kickouts; stop immediately if you feel hip popping, pinching, or tingling.";
 
@@ -178,6 +182,57 @@ export const DEFAULT_ROUTINES: DefaultRoutine[] = [
         unit: "reps",
         perSide: false,
         tracksLoad: true,
+      },
+      {
+        name: WALL_PRESS_NAME,
+        cue: "Stand sideways next to a wall with a soft micro-bent standing knee; press the outside of your bent inner knee/thigh gently into the wall while keeping your pelvis level and ribs stacked — builds glute-medius & hip-socket stability for running and tennis. Stop if you feel any hip clicking, popping, or pinching.",
+        sets: 2,
+        reps: 1,
+        repMax: 30,
+        holdSeconds: 20,
+        unit: "hold",
+        perSide: true,
+      },
+    ],
+  },
+  {
+    slug: AIRPLANE_SLUG,
+    name: "APT Airplane",
+    description:
+      "About 8 minutes. Seat-friendly APT drills for travel: pelvic tilts, heel-drag glute squeezes, and a tray-table serratus reach. Mid-range only.",
+    cadence: "daily",
+    weeklyTarget: 7,
+    durationMin: 8,
+    phase: 1,
+    exercises: [
+      {
+        name: "Seated Pelvic Tilt & Rib-Stack Exhales",
+        cue: "Sit tall on sit bones, feet flat, lightly pull heels back into the floor for a gentle hamstring hum, exhale long and slow to stack ribs over pelvis.",
+        sets: 2,
+        reps: 6,
+        repMax: 8,
+        holdSeconds: 0,
+        unit: "breaths",
+        perSide: false,
+      },
+      {
+        name: "Seated Heel-Drag Glute Squeezes",
+        cue: "Press heels lightly down and back into the floor while gently squeezing glutes without arching the lower back.",
+        sets: 2,
+        reps: 10,
+        holdSeconds: 5,
+        unit: "reps",
+        perSide: false,
+      },
+      {
+        name: "Seated Serratus Tray-Table Reach",
+        cue: "Rest forearms lightly on the tray table or thighs, smoothly slide shoulder blades forward (protraction) with soft elbows and a relaxed neck (no shrugging).",
+        sets: 2,
+        reps: 8,
+        repMax: 10,
+        holdSeconds: 0,
+        unit: "reps",
+        perSide: false,
       },
     ],
   },

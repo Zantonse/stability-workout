@@ -100,7 +100,7 @@ button:active:not(:disabled) {
 
 .display {
   font-family: var(--font-instrument), Georgia, serif;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.015em;
   font-weight: 400;
 }
 
@@ -227,7 +227,7 @@ button:active:not(:disabled) {
   margin-top: 6px;
   font-family: var(--font-instrument), Georgia, serif;
   font-size: 1.7rem;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -484,6 +484,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .set-pill {
+  position: relative;
   min-height: 44px;
   height: 44px;
   min-width: 88px;
@@ -491,7 +492,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 0;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: rgba(255, 255, 255, 0.04);
@@ -502,10 +503,16 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .set-pill-check {
+  position: absolute;
+  right: 8px;
   width: 0.85em;
   font-size: 13px;
   line-height: 1;
   text-align: center;
+}
+
+.set-pill[data-done="false"] .set-pill-check {
+  display: none;
 }
 
 .set-pill[data-done="true"] {
@@ -629,12 +636,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .today-hero {
-  min-height: 132px;
-  margin-bottom: 10px;
+  min-height: 118px;
+  margin-bottom: 8px;
 }
 
 .today-hero .hero-copy {
-  padding: 16px 16px 14px;
+  padding: 12px 16px 12px;
 }
 
 .today-hero h1 {
@@ -649,8 +656,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: rgba(245, 247, 251, 0.82);
 }
 
+.today-layout {
+  display: grid;
+  gap: 0;
+}
+
 .today-stats {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .today-stats .stat {
@@ -665,7 +677,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .session-switch {
   display: grid;
   gap: 6px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   padding: 4px;
   border-radius: 18px;
   border: 1px solid var(--line);
@@ -729,13 +741,15 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .session-subs {
   display: flex;
+  flex-wrap: nowrap;
   gap: 8px;
   margin-bottom: 10px;
 }
 
 .session-sub {
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 12px;
+  white-space: nowrap;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: rgba(255, 255, 255, 0.04);
@@ -755,7 +769,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .today-routine-media {
-  min-height: 92px;
+  min-height: 84px;
 }
 
 .today-routine-media .media-copy {
@@ -768,10 +782,27 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   line-height: 0.98;
 }
 
+.today-cadence {
+  margin: 0;
+  color: var(--cyan);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .today-routine-summary {
-  margin-top: 0;
+  margin-top: 6px;
   color: var(--text);
   font-weight: 600;
+}
+
+.today-phase2-note,
+.today-pt-clearance {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .today-safety {
@@ -782,7 +813,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .today-routine .btn-start {
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .today-drills-toggle,
@@ -854,6 +885,48 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .today-homework-item span:last-child {
   color: var(--cyan);
   flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .app-main:has(.today-screen),
+  .app-shell:has(.today-screen) .tabbar-inner {
+    width: min(1120px, 100%);
+  }
+
+  .today-layout {
+    grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.9fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .today-stats {
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-columns: 1fr;
+    margin-bottom: 0;
+  }
+
+  .today-primary {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .today-aside-pt {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .today-stats .stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    text-align: left;
+    padding: 14px 16px;
+  }
+
+  .today-stats .stat strong {
+    margin-top: 0;
+  }
 }
 
 @media (min-width: 860px) {

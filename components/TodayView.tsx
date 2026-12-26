@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import { GOATA_SAFETY, GOATA_SLUG } from "@/lib/defaults";
+import { AIRPLANE_SLUG, GOATA_SLUG, PT_CLEARANCE_NOTE } from "@/lib/defaults";
 import { formatLongDate, formatShortDate } from "@/lib/dates";
 import {
   aptStreak,
@@ -32,12 +32,22 @@ type SessionGroup = {
   id: GroupId;
   kicker: string;
   label: string;
+  title: string;
   routines: Routine[];
 };
+
+function cadenceTag(routine: Routine) {
+  if (routine.slug === AIRPLANE_SLUG) return "Travel / Seat";
+  if (routine.slug === GOATA_SLUG) return "Daily · 2–3 min";
+  if (routine.phase === 2 || routine.slug === "scapula-neck") return "2–3× / week";
+  if (routine.slug === "daily-apt" || routine.phase === 1) return "Daily";
+  return routine.cadence === "daily" ? "Daily" : "2–3× / week";
+}
 
 function routineImage(slug: string) {
   if (slug === "scapula-neck") return "/images/scapula-wall.jpg";
   if (slug === "daily-apt") return "/images/apt-floor.jpg";
+  if (slug === AIRPLANE_SLUG) return "/images/hero-studio.jpg";
   if (slug === GOATA_SLUG) return "/images/progress-still.jpg";
   return "/images/runner-studio.jpg";
 }
@@ -53,11 +63,22 @@ function routineSettledToday(state: AppState, routine: Routine) {
 }
 
 function groupDoneToday(state: AppState, routines: Routine[]) {
-  return routines.length > 0 && routines.every((routine) => routineSettledToday(state, routine));
+  const required = routines.filter((routine) => routine.slug !== AIRPLANE_SLUG);
+  return required.length > 0 && required.every((routine) => routineSettledToday(state, routine));
+}
+
+const PHASE1_ORDER = ["daily-apt", "scapula-neck", AIRPLANE_SLUG];
+
+function orderedPhase1(routines: Routine[]) {
+  return [...routines].sort((a, b) => {
+    const ai = PHASE1_ORDER.indexOf(a.slug);
+    const bi = PHASE1_ORDER.indexOf(b.slug);
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  });
 }
 
 function buildGroups(routines: Routine[]): SessionGroup[] {
-  const phase1 = routines.filter((routine) => routine.phase === 1);
+  const phase1 = orderedPhase1(routines.filter((routine) => routine.phase === 1));
   const phase2 = routines.filter((routine) => routine.phase === 2);
   const goata = routines.filter(
     (routine) => routine.phase === 3 || routine.slug === GOATA_SLUG,
@@ -71,6 +92,7 @@ function buildGroups(routines: Routine[]): SessionGroup[] {
       id: "phase1",
       kicker: "Phase 1",
       label: "Daily",
+      title: "Phase 1 · Daily",
       routines: phase1,
     });
   }
@@ -78,7 +100,8 @@ function buildGroups(routines: Routine[]): SessionGroup[] {
     groups.push({
       id: "phase2",
       kicker: "Phase 2",
-      label: "Strength",
+      label: "2–3× / wk",
+      title: "Phase 2 · Strength",
       routines: phase2,
     });
   }
@@ -86,7 +109,8 @@ function buildGroups(routines: Routine[]): SessionGroup[] {
     groups.push({
       id: "goata",
       kicker: "GOATA",
-      label: "Recode",
+      label: "2–3 min",
+      title: "GOATA Recode",
       routines: goata,
     });
   }
@@ -95,6 +119,7 @@ function buildGroups(routines: Routine[]): SessionGroup[] {
       id: "custom",
       kicker: "Custom",
       label: "Yours",
+      title: "Custom",
       routines: custom,
     });
   }
@@ -107,8 +132,10 @@ function initialGroupId(state: AppState, groups: SessionGroup[]): GroupId {
 }
 
 function initialRoutineId(state: AppState, routines: Routine[]) {
-  const open = routines.find((routine) => !routineSettledToday(state, routine));
-  return open?.id ?? routines[0]?.id ?? "";
+  const open = routines.find(
+    (routine) => routine.slug !== AIRPLANE_SLUG && !routineSettledToday(state, routine),
+  );
+  return open?.id ?? routines.find((routine) => routine.slug !== AIRPLANE_SLUG)?.id ?? routines[0]?.id ?? "";
 }
 
 export function TodayView({
@@ -167,6 +194,7 @@ export function TodayView({
         </div>
       </section>
 
+      <div className="today-layout">
       <section className="stat-row today-stats">
         <div className="glass stat">
           <span>Streak</span>
@@ -184,6 +212,7 @@ export function TodayView({
         </div>
       </section>
 
+      <div className="today-primary">
       {groups.length > 0 ? (
         <div
           className="session-switch"
@@ -200,7 +229,7 @@ export function TodayView({
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                aria-label={`${group.kicker} · ${group.label}${done ? ", done today" : ""}`}
+                aria-label={`${group.title}${done ? ", done today" : ""}`}
                 className="session-tab"
                 onClick={() => selectGroup(group)}
               >
@@ -238,7 +267,9 @@ export function TodayView({
                   ? "APT"
                   : routine.slug === "scapula-neck"
                     ? "Scapula"
-                    : routine.name}
+                    : routine.slug === AIRPLANE_SLUG
+                      ? "Airplane"
+                      : routine.name}
                 {done ? <span aria-hidden="true"> ✓</span> : null}
               </button>
             );
@@ -256,7 +287,9 @@ export function TodayView({
           onStart={onStart}
         />
       ) : null}
+      </div>
 
+      <div className="today-aside-pt">
       <section className="glass today-pt">
         <div>
           <p className="kicker">Clinic</p>
@@ -269,6 +302,7 @@ export function TodayView({
               ? ` · ${homeworkLeft === 0 ? "Homework done" : `${homeworkLeft} homework left`}`
               : ""}
           </p>
+          <p className="today-pt-clearance">{PT_CLEARANCE_NOTE}</p>
         </div>
         <button type="button" className="btn-ghost today-pt-open" onClick={onOpenPt}>
           Open
@@ -295,6 +329,8 @@ export function TodayView({
           })}
         </div>
       ) : null}
+      </div>
+      </div>
 
       <button
         type="button"
@@ -363,17 +399,15 @@ function RoutineCard({
             label:
               routine.slug === GOATA_SLUG
                 ? "Daily · about 2–3 minutes"
-                : "Daily · about 10 minutes",
+                : routine.slug === AIRPLANE_SLUG
+                  ? "Seat-friendly · about 8 minutes"
+                  : "Daily · about 10 minutes",
             ready: true,
           };
   const doneSets = session?.items.filter((item) => item.completed).length ?? 0;
   const totalSets = session?.items.length ?? 0;
   const duration =
     routine.slug === GOATA_SLUG ? "2–3 min" : `${routine.durationMin} min`;
-  const safety =
-    routine.slug === GOATA_SLUG
-      ? GOATA_SAFETY
-      : "Mid-range only. Soften locked joints. Skip anything that tingles or pops.";
 
   return (
     <section className="glass routine today-routine">
@@ -384,24 +418,32 @@ function RoutineCard({
           <p className="kicker">
             {routine.slug === GOATA_SLUG
               ? "Daily GOATA"
-              : routine.phase === 2
-                ? "Phase 2"
-                : routine.phase === 1
-                  ? "Phase 1"
-                  : "Custom"}{" "}
+              : routine.slug === AIRPLANE_SLUG
+                ? "Phase 1 · Airplane"
+                : routine.phase === 2
+                  ? "Phase 2"
+                  : routine.phase === 1
+                    ? "Phase 1"
+                    : "Custom"}{" "}
             · {duration} · {exercises.length} drills
           </p>
           <h2 className="display today-routine-title">{routine.name}</h2>
         </div>
       </div>
       <div className="routine-body">
+        <p className="today-cadence">{cadenceTag(routine)}</p>
         <p className="lede today-routine-summary">{recommendation.label}</p>
+        {routine.phase === 2 ? (
+          <p className="today-phase2-note">Space around Monday runs and tennis.</p>
+        ) : null}
         {session && !session.completed ? (
           <p className="lede" style={{ marginTop: 4 }}>
             In progress · {doneSets}/{totalSets} sets checked
           </p>
         ) : null}
-        <p className="today-safety">{safety}</p>
+        {routine.slug === GOATA_SLUG ? (
+          <p className="today-phase2-note">Mid-range only. Stop if a hip pops, pinches, or tingles.</p>
+        ) : null}
         <button
           type="button"
           disabled={busy}

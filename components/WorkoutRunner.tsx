@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { DrillDiagram } from "@/components/DrillDiagram";
-import { GOATA_SAFETY, GOATA_SLUG } from "@/lib/defaults";
+import { AIRPLANE_SLUG, GOATA_SAFETY, GOATA_SLUG } from "@/lib/defaults";
 import { unitLabel } from "@/lib/stats";
 import type { AppState, Routine, SafetyStatus, Session, SessionItem } from "@/lib/types";
 
@@ -41,6 +41,7 @@ function runnerSwitcher(routines: Routine[]) {
 function switcherLabel(routine: Routine) {
   if (routine.slug === "daily-apt") return "APT";
   if (routine.slug === "scapula-neck") return "Scapula";
+  if (routine.slug === AIRPLANE_SLUG) return "Airplane";
   if (routine.slug === "structural-strength") return "Strength";
   if (routine.slug === GOATA_SLUG) return "GOATA";
   return routine.name;
@@ -145,7 +146,9 @@ export function WorkoutRunner({
       ? "/images/scapula-wall.jpg"
       : routine?.slug === "daily-apt"
         ? "/images/apt-floor.jpg"
-        : routine?.slug === GOATA_SLUG
+        : routine?.slug === AIRPLANE_SLUG
+          ? "/images/hero-studio.jpg"
+          : routine?.slug === GOATA_SLUG
           ? "/images/progress-still.jpg"
           : "/images/runner-studio.jpg";
   const switcher = runnerSwitcher(state.routines);
@@ -217,8 +220,20 @@ export function WorkoutRunner({
                   <div>
                     <h2 style={{ margin: 0, fontSize: 18 }}>{exerciseItems[0]?.exerciseName}</h2>
                     <p className="lede" style={{ marginTop: 4 }}>
-                      {unitLabel(unit, Boolean(exercise?.perSide))}
-                      {exercise?.holdSeconds ? ` · ${exercise.holdSeconds}s hold` : ""}
+                      {unit === "hold"
+                        ? `${
+                            exercise?.repMax &&
+                            exercise.holdSeconds &&
+                            exercise.repMax !== exercise.holdSeconds
+                              ? `${exercise.holdSeconds}–${exercise.repMax}s`
+                              : `${exerciseItems[0]?.holdSeconds || exercise?.holdSeconds || 0}s`
+                          } hold${exercise?.perSide ? " / side" : ""}`
+                        : `${exerciseItems[0]?.targetReps ?? exercise?.reps ?? ""} ${unitLabel(
+                            unit,
+                            Boolean(exercise?.perSide),
+                          )}${
+                            exercise?.holdSeconds ? ` · ${exercise.holdSeconds}s hold` : ""
+                          }`}
                     </p>
                   </div>
                   {cue ? (

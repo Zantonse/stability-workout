@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { sql, withTransaction } from "./db";
-import { DEFAULT_ROUTINES, GOATA_SLUG, PHASE2_SLUG } from "./defaults";
+import {
+  AIRPLANE_SLUG,
+  DEFAULT_ROUTINES,
+  GOATA_SLUG,
+  PHASE2_SLUG,
+  WALL_PRESS_NAME,
+} from "./defaults";
 import type {
   AppState,
   BackupPayload,
@@ -342,7 +348,7 @@ async function ensureCatalogRoutine(ownerKey: string, slug: string) {
 export async function ensureCatalog(ownerKey: string) {
   await sql(
     `update routines set phase = 1
-     where owner_key = $1 and slug in ('daily-apt', 'scapula-neck') and phase <> 1`,
+     where owner_key = $1 and slug in ('daily-apt', 'scapula-neck', 'apt-airplane') and phase <> 1`,
     [ownerKey],
   );
   await sql(
@@ -358,6 +364,98 @@ export async function ensureCatalog(ownerKey: string) {
 
   await ensureCatalogRoutine(ownerKey, PHASE2_SLUG);
   await ensureCatalogRoutine(ownerKey, GOATA_SLUG);
+  await ensureCatalogRoutine(ownerKey, AIRPLANE_SLUG);
+  await ensureCatalogExercise(ownerKey, PHASE2_SLUG, WALL_PRESS_NAME);
+}
+
+async function ensureCatalogExercise(
+  ownerKey: string,
+  routineSlug: string,
+  exerciseName: string,
+) {
+  const routines = await sql<{ id: string }>(
+    "select id from routines where owner_key = $1 and slug = $2",
+    [ownerKey, routineSlug],
+  );
+  const routineId = routines[0]?.id;
+  if (!routineId) return;
+
+  const defaults = DEFAULT_ROUTINES.find((item) => item.slug === routineSlug);
+  const exercise = defaults?.exercises.find((item) => item.name === exerciseName);
+  if (!exercise) return;
+
+  let exerciseId = (
+    await sql<{ id: string }>(
+      "select id from exercises where owner_key = $1 and routine_id = $2 and name = $3",
+      [ownerKey, routineId, exerciseName],
+    )
+  )[0]?.id;
+
+  if (!exerciseId) {
+    const count = await sql<{ n: string | number }>(
+      "select count(*)::int as n from exercises where owner_key = $1 and routine_id = $2",
+      [ownerKey, routineId],
+    );
+    exerciseId = randomUUID();
+    try {
+      await sql(
+        `insert into exercises
+          (id, owner_key, routine_id, name, cue, sets, reps, rep_max, hold_seconds, unit, per_side, tracks_load, load_value, load_unit, sort_order)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+        [
+          exerciseId,
+          ownerKey,
+          routineId,
+          exercise.name,
+          exercise.cue,
+          exercise.sets,
+          exercise.reps,
+          exercise.repMax ?? null,
+          exercise.holdSeconds,
+          exercise.unit,
+          exercise.perSide,
+          Boolean(exercise.tracksLoad),
+          null,
+          exercise.loadUnit ?? "lb",
+          Number(count[0]?.n ?? 0),
+        ],
+      );
+    } catch (error) {
+      const raced = await sql<{ id: string }>(
+        "select id from exercises where owner_key = $1 and routine_id = $2 and name = $3",
+        [ownerKey, routineId, exerciseName],
+      );
+      if (!raced[0]) throw error;
+      exerciseId = raced[0].id;
+    }
+  }
+
+  const openSessions = await sql<{ id: string }>(
+    `select s.id
+     from sessions s
+     where s.owner_key = $1
+       and s.routine_id = $2
+       and s.completed = false
+       and not exists (
+         select 1 from session_items i
+         where i.session_id = s.id and i.exercise_id = $3
+       )`,
+    [ownerKey, routineId, exerciseId],
+  );
+  if (openSessions.length === 0) return;
+
+  const rows = await sql<ExerciseRow>(
+    `select ${EXERCISE_COLUMNS} from exercises where owner_key = $1 and id = $2`,
+    [ownerKey, exerciseId],
+  );
+  const mapped = rows[0] ? mapExercise(rows[0]) : null;
+  if (!mapped) return;
+
+  await withTransaction(async (query) => {
+    for (const session of openSessions) {
+      await insertSessionItems(query, session.id, [mapped]);
+    }
+  });
 }
 
 export async function loadState(

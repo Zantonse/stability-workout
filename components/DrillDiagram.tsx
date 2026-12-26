@@ -811,6 +811,180 @@ function NeutralStance() {
   );
 }
 
+function AirplaneSeat({ tray }: { tray?: boolean }) {
+  return (
+    <>
+      <Floor x1={18} x2={154} y={118} />
+      <Bone x1={34} y1={28} x2={34} y2={86} color={MUTED} width={2} />
+      <Bone x1={34} y1={86} x2={92} y2={86} color={MUTED} width={2} />
+      <Bone x1={92} y1={86} x2={92} y2={118} color={MUTED} width={1.6} />
+      {tray ? <Bone x1={78} y1={70} x2={148} y2={70} color={MUTED} width={2} /> : null}
+    </>
+  );
+}
+
+function SeatedBase({
+  heelDrag,
+  ribsStacked,
+}: {
+  heelDrag?: boolean;
+  ribsStacked?: boolean;
+}) {
+  const hipX = 52;
+  const hipY = 82;
+  const shoulderX = ribsStacked ? 54 : 58;
+  const shoulderY = 52;
+  const heelX = heelDrag ? 78 : 86;
+  const toeX = heelDrag ? 96 : 104;
+  return (
+    <>
+      <Head cx={56} cy={28} />
+      <Bone x1={56} y1={35} x2={shoulderX} y2={44} />
+      <Bone x1={shoulderX} y1={shoulderY - 8} x2={hipX} y2={hipY} />
+      <Bone x1={hipX} y1={hipY} x2={78} y2={86} />
+      <Bone x1={78} y1={86} x2={heelX} y2={114} />
+      <Bone x1={heelX} y1={114} x2={toeX} y2={114} />
+      <Bone x1={shoulderX} y1={56} x2={74} y2={74} />
+      <Bone x1={74} y1={74} x2={88} y2={78} />
+      <Bone x1={46} y1={48} x2={64} y2={48} color={ACCENT} width={1.6} dash="3 3" />
+      {ribsStacked ? (
+        <Bone x1={46} y1={64} x2={64} y2={64} color={ACCENT} width={1.7} dash="3 3" />
+      ) : null}
+    </>
+  );
+}
+
+function SeatedPelvicTilt() {
+  return (
+    <Frame
+      wide
+      label="Seated pelvic tilt and rib-stack exhales in an airplane seat. Sit tall on the sit bones, then exhale to stack the ribs over the pelvis."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <PanelShift x={0}>
+        <AirplaneSeat />
+        <SeatedBase />
+      </PanelShift>
+      <PanelShift x={172}>
+        <AirplaneSeat />
+        <SeatedBase ribsStacked />
+        <Arrow x1={108} y1={108} x2={92} y2={114} />
+        <Arrow x1={70} y1={58} x2={70} y2={72} />
+      </PanelShift>
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function SeatedHeelDrag() {
+  return (
+    <Frame
+      wide
+      label="Seated heel-drag glute squeezes in an airplane seat. Heels press lightly down and back while the glutes squeeze without arching the low back."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <PanelShift x={0}>
+        <AirplaneSeat />
+        <SeatedBase />
+      </PanelShift>
+      <PanelShift x={172}>
+        <AirplaneSeat />
+        <SeatedBase heelDrag ribsStacked />
+        <Arrow x1={112} y1={108} x2={94} y2={114} />
+        <path d="M48 78 C44 84, 46 90, 52 92" stroke={ACCENT} strokeWidth={2} />
+      </PanelShift>
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function SeatedSerratusReach() {
+  return (
+    <Frame
+      wide
+      label="Seated serratus tray-table reach in an airplane seat. Forearms rest on the tray, then the shoulder blades slide forward with soft elbows and a relaxed neck."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <PanelShift x={0}>
+        <AirplaneSeat tray />
+        <SeatedBase />
+        <Bone x1={58} y1={56} x2={86} y2={68} />
+        <Bone x1={86} y1={68} x2={118} y2={70} />
+      </PanelShift>
+      <PanelShift x={172}>
+        <AirplaneSeat tray />
+        <SeatedBase ribsStacked />
+        <Bone x1={60} y1={56} x2={92} y2={68} />
+        <Bone x1={92} y1={68} x2={128} y2={70} />
+        <Arrow x1={118} y1={58} x2={136} y2={58} />
+        <Bone x1={48} y1={46} x2={66} y2={46} color={ACCENT} width={1.6} dash="3 3" />
+      </PanelShift>
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function WallPressHip() {
+  return (
+    <Frame
+      wide
+      label="Wall-press lateral hip isometric. Soft standing knee, bent inner knee presses gently into the wall, pelvis level and ribs stacked."
+    >
+      <Label x={12} y={16}>
+        START
+      </Label>
+      <Label x={184} y={16}>
+        ACTIVE
+      </Label>
+      <WallPressPose x={0} pressed={false} />
+      <WallPressPose x={172} pressed />
+      <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
+    </Frame>
+  );
+}
+
+function WallPressPose({ x, pressed }: { x: number; pressed: boolean }) {
+  const kneeX = pressed ? 118 : 102;
+  const kneeY = 78;
+  const ankleX = pressed ? 112 : 98;
+  return (
+    <PanelShift x={x}>
+      <Floor x1={22} x2={150} />
+      <Wall x={140} y1={20} />
+      <Head cx={64} cy={26} />
+      <Bone x1={64} y1={33} x2={66} y2={44} />
+      <Bone x1={66} y1={44} x2={68} y2={74} />
+      <Bone x1={68} y1={74} x2={62} y2={94} />
+      <Bone x1={62} y1={94} x2={66} y2={114} />
+      <Bone x1={66} y1={114} x2={82} y2={114} />
+      <Bone x1={68} y1={74} x2={kneeX} y2={kneeY} />
+      <Bone x1={kneeX} y1={kneeY} x2={ankleX} y2={100} />
+      <Bone x1={ankleX} y1={100} x2={ankleX + 12} y2={104} />
+      <Bone x1={66} y1={50} x2={50} y2={72} />
+      <Bone x1={66} y1={50} x2={82} y2={70} />
+      <Bone x1={56} y1={46} x2={76} y2={46} color={ACCENT} width={1.6} dash="3 3" />
+      <Bone x1={58} y1={68} x2={80} y2={68} color={ACCENT} width={1.7} dash="3 3" />
+      <path d="M60 90 C56 95, 57 101, 64 104" stroke={ACCENT} strokeWidth={2} />
+      {pressed ? <Arrow x1={124} y1={78} x2={136} y2={78} /> : null}
+    </PanelShift>
+  );
+}
+
 const DIAGRAMS: Record<string, () => ReactNode> = {
   "90/90 Hamstring Tilt Breathing": HamstringBreathing,
   "Posterior-Tilt Glute Bridges": GluteBridge,
@@ -826,4 +1000,8 @@ const DIAGRAMS: Record<string, () => ReactNode> = {
   "Long-Lever Glute Bridge (or Hamstring Walkout)": LongLeverBridge,
   "Supported GOATA Child Rockers": ChildRockers,
   "Standing Back-Chain Stance Hold": StanceHold,
+  "Seated Pelvic Tilt & Rib-Stack Exhales": SeatedPelvicTilt,
+  "Seated Heel-Drag Glute Squeezes": SeatedHeelDrag,
+  "Seated Serratus Tray-Table Reach": SeatedSerratusReach,
+  "Wall-Press Lateral Hip Isometric": WallPressHip,
 };

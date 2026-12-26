@@ -150,7 +150,12 @@ export function prescriptionLabel(exercise: {
 }) {
   if (exercise.unit === "habit") return "habit";
   if (exercise.unit === "hold") {
-    const hold = exercise.holdSeconds ? `${exercise.holdSeconds}s` : `${exercise.reps}s`;
+    const hold =
+      exercise.holdSeconds && exercise.repMax && exercise.repMax !== exercise.holdSeconds
+        ? `${exercise.holdSeconds}–${exercise.repMax}s`
+        : exercise.holdSeconds
+          ? `${exercise.holdSeconds}s`
+          : `${exercise.reps}s`;
     return `${exercise.sets} × ${hold}${exercise.perSide ? "/side" : ""}`;
   }
   const reps =

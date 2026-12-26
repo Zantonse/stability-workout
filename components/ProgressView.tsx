@@ -32,6 +32,16 @@ export function ProgressView({ state }: { state: AppState }) {
           session.date <= state.today,
       ).length
     : 0;
+  const airplane = routines.find((routine) => routine.slug === "apt-airplane");
+  const airplaneDone = airplane
+    ? state.sessions.filter(
+        (session) =>
+          session.completed &&
+          session.routineId === airplane.id &&
+          session.date >= weekly.weekStart &&
+          session.date <= state.today,
+      ).length
+    : 0;
   const exercises = routines.flatMap((routine) =>
     routine.exercises
       .filter((exercise) => !exercise.archived)
@@ -112,6 +122,9 @@ export function ProgressView({ state }: { state: AppState }) {
         </p>
         <p className="lede tabular">
           GOATA Recode this week · {goataDone}/{goata?.weeklyTarget ?? 7}
+        </p>
+        <p className="lede tabular">
+          APT Airplane this week · {airplaneDone}
         </p>
         <div style={{ display: "grid", gap: 8 }}>
           {block.weeks.map((week) => (
