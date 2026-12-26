@@ -32,16 +32,72 @@ export const AIRPLANE_GOATA_DRILLS = [
   "Seated Outside-Edge Foot Presses",
   "Standing Back-Chain Stance Hold",
 ] as const;
+export const AIRPLANE_NECK_DRILL = "Seated Headrest Neck Nod";
 export const AIRPLANE_ADDED_DRILLS = [
   "Seated Soft-Knee Quad Set",
   "Seated Heel-Raise Calf Press",
   "Seated Outward Knee Press",
   ...AIRPLANE_GOATA_DRILLS,
+  AIRPLANE_NECK_DRILL,
 ] as const;
 export const PT_CLEARANCE_NOTE =
   "Ask your hypermobility PT to clear gentle deep neck flexor / lower-trap work before adding direct neck drills (given prone-extension numbness).";
 export const GOATA_SAFETY =
   "Hypermobility-safe GOATA groundwork — mid-range only. Skip deep passive bow hip stretches and fast single-knee cornering/kickouts; stop immediately if you feel hip popping, pinching, or tingling.";
+
+export const DRILL_BENEFITS: Record<string, string> = {
+  "90/90 Hamstring Tilt Breathing":
+    "The hamstrings gently tuck the pelvis so it is less tipped forward, and the slow exhale helps the ribs settle over the pelvis. This is a small positioning drill, not a hard stretch.",
+  "Posterior-Tilt Glute Bridges":
+    "The glutes and hamstrings lift the hips while the pelvis stays slightly tucked. That teaches those muscles to hold the pelvis, so the lower back does not have to arch to do the work.",
+  "Short-Range Heel Marches":
+    "Small heel lifts ask the trunk and hips to keep the pelvis quiet while the legs move. The short range builds control without pushing the hip to the end of its motion.",
+  "Standing Soft-Knee Check":
+    "Knees locked backward tend to tip the pelvis forward. Softening them a little lets the pelvis settle closer to neutral while you stand.",
+  "Gentle Supine Chin Nods":
+    "A tiny nod wakes the deep front neck muscles that help the head sit over the shoulders. The range stays small, with no neck extension.",
+  "Incline Scapula Push-Ups":
+    "Moving the shoulder blades around the ribs builds scapular control, so the shoulders can stay steady. The elbows keep a soft bend and never lock out.",
+  "Wall Slides with Front Press":
+    "The gentle forward press helps the shoulder blades wrap and glide on the ribs. That supports scapular control in a relaxed, mid-range reach.",
+  "Soft-Knee Romanian Deadlift":
+    "A soft-knee hip hinge loads the hamstrings and glutes while the pelvis stays level. Those back-side muscles help keep the pelvis from tipping forward, without locking the knees.",
+  "Supported Mid-Range Split Squat":
+    "A supported split squat builds leg strength and knee control in a smooth mid-range. The hold keeps the hip from dropping into a deep, end-range position.",
+  "Pallof Press (Anti-Rotation Core)":
+    "Pressing the band straight out trains the trunk to resist twisting. The ribs and pelvis stay stacked, so the lower back does not have to arch or rotate to hold you steady.",
+  "Controlled Dumbbell or Band Row":
+    "The row asks the shoulder blades to move back with the neck long and the upper traps quiet. That builds scapular control without shrugging.",
+  "Long-Lever Glute Bridge (or Hamstring Walkout)":
+    "With the heels farther out, the hamstrings and glutes do more of the lift. Those muscles help hold the pelvis from tipping forward, as long as the lower back stays from arching.",
+  "Wall-Press Lateral Hip Isometric":
+    "A gentle press into the wall wakes the side-hip muscles that keep the pelvis level and the knee steady. That support matters for walking, running, and tennis, with the standing knee kept soft.",
+  "Seated Pelvic Tilt & Rib-Stack Exhales":
+    "This is a positioning and breathing drill. A long exhale and a gentle pelvic tuck stack the ribs over the pelvis, so the pelvis is less tipped forward. It is not mainly a glute exercise.",
+  "Seated Heel-Drag Glute Squeezes":
+    "This is a muscle drill. Lightly dragging the heels back turns on the hamstrings and glutes, which help hold the pelvis from tipping forward. The cue to avoid arching keeps the lower back from doing the work.",
+  "Seated Serratus Tray-Table Reach":
+    "Sliding the shoulder blades forward wakes the serratus, a muscle that helps the shoulder blades sit and move cleanly on the ribs. The neck stays relaxed, with no shrug.",
+  "Seated Soft-Knee Quad Set":
+    "A gentle thigh squeeze with the knee softly bent builds quiet knee support. The knee stays out of a locked-straight position.",
+  "Seated Heel-Raise Calf Press":
+    "A small heel lift holds the calves on, which helps the lower leg stay steady. The knees stay soft, and the lift stays small.",
+  "Seated Outward Knee Press":
+    "A light outward press wakes the side-hip muscles that keep the knees from collapsing inward. Both knees stay soft, and the pelvis stays quiet.",
+  "Seated Outside-Edge Foot Presses":
+    "Loading the outside edge of the feet and the 4th and 5th toes gives the legs a steadier base. That helps the knees and hips stay from rolling inward.",
+  "Standing Back-Chain Stance Hold":
+    "Standing with soft knees and weight on the outside of the feet loads the back of the legs and hips, the back chain. The spine stays tall and neutral, and the knees never lock back.",
+  "Supported GOATA Child Rockers":
+    "The slow supported rock loads the back of the hips and legs, the back chain, in a mid-range. It builds that support without a deep passive stretch.",
+  "Seated Headrest Neck Nod":
+    "This is a gentle deep neck flexor drill. A tiny supported nod wakes the deep muscles at the front of the neck, which can ease tightness at the base of the neck without tipping the head back or loading the neck.",
+};
+
+export function drillBenefit(name: string | undefined) {
+  if (!name) return "";
+  return DRILL_BENEFITS[name] ?? "";
+}
 
 export const DEFAULT_ROUTINES: DefaultRoutine[] = [
   {
@@ -288,6 +344,15 @@ export const DEFAULT_ROUTINES: DefaultRoutine[] = [
         holdSeconds: 30,
         unit: "hold",
         perSide: true,
+      },
+      {
+        name: AIRPLANE_NECK_DRILL,
+        cue: "Sit tall with the back of your head resting lightly on the headrest and your eyes level. Make a small \"yes\" nod, as if gently lengthening the back of your neck, and hold about 5 seconds while breathing. Do not press your head back into the seat, look up, or tuck your chin hard. Stop if you feel tingling, numbness, or nerve pain. Keep it tiny and supported.",
+        sets: 2,
+        reps: 8,
+        holdSeconds: 5,
+        unit: "reps",
+        perSide: false,
       },
     ],
   },
