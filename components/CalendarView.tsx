@@ -114,6 +114,7 @@ export function CalendarView({
                   {marks.scapula ? <Dot color={selectedDay ? "#ffd2cd" : "#ff7a6e"} /> : null}
                   {marks.strength ? <Dot color={selectedDay ? "#d9d4ff" : "#7c74ff"} /> : null}
                   {marks.goata ? <Dot color={selectedDay ? "#ffe7b8" : "#f0b45a"} /> : null}
+                  {marks.airplane ? <Dot color={selectedDay ? "#d7f6ff" : "#7ec8e3"} /> : null}
                   {marks.pt ? <Dot color={selectedDay ? "#fff" : "#f5f7fb"} /> : null}
                   {marks.rest ? <Dot color={selectedDay ? "#d9d4ff" : "#9aa6bd"} /> : null}
                 </span>
@@ -126,6 +127,7 @@ export function CalendarView({
           <Legend color="#ff7a6e" label="Scapula" />
           <Legend color="#7c74ff" label="Strength" />
           <Legend color="#f0b45a" label="GOATA" />
+          <Legend color="#7ec8e3" label="Airplane" />
           <Legend color="#f5f7fb" label="PT" />
           <Legend color="#9aa6bd" label="Rest" />
         </div>
@@ -274,6 +276,7 @@ function dayMarks(state: AppState, date: string) {
   const scapula = state.routines.find((routine) => routine.slug === "scapula-neck");
   const strength = state.routines.find((routine) => routine.slug === "structural-strength");
   const goata = state.routines.find((routine) => routine.slug === "daily-goata");
+  const airplane = state.routines.find((routine) => routine.slug === "apt-airplane");
   return {
     apt: state.sessions.some(
       (session) =>
@@ -294,6 +297,12 @@ function dayMarks(state: AppState, date: string) {
     goata: state.sessions.some(
       (session) =>
         session.date === date && session.completed && session.routineId === goata?.id,
+    ),
+    airplane: state.sessions.some(
+      (session) =>
+        session.date === date &&
+        session.completed &&
+        session.routineId === airplane?.id,
     ),
     pt: state.ptVisits.some((visit) => visit.date === date),
     rest: state.restDays.some((day) => day.date === date),

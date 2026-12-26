@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
-import { GOATA_SAFETY, GOATA_SLUG } from "@/lib/defaults";
+import { useMemo, useState } from "react";
+import { AIRPLANE_SLUG, GOATA_SLUG, PT_CLEARANCE_NOTE } from "@/lib/defaults";
 import { formatLongDate, formatShortDate } from "@/lib/dates";
 import {
   aptStreak,
@@ -26,11 +26,116 @@ type Props = {
   onCheckHomework: (homeworkId: string, completed: boolean) => Promise<unknown>;
 };
 
+type GroupId = "phase1" | "phase2" | "goata" | "custom";
+
+type SessionGroup = {
+  id: GroupId;
+  kicker: string;
+  label: string;
+  title: string;
+  routines: Routine[];
+};
+
+function cadenceTag(routine: Routine) {
+  if (routine.slug === AIRPLANE_SLUG) return "Travel / Seat";
+  if (routine.slug === GOATA_SLUG) return "Daily · 2–3 min";
+  if (routine.phase === 2 || routine.slug === "scapula-neck") return "2–3× / week";
+  if (routine.slug === "daily-apt" || routine.phase === 1) return "Daily";
+  return routine.cadence === "daily" ? "Daily" : "2–3× / week";
+}
+
 function routineImage(slug: string) {
   if (slug === "scapula-neck") return "/images/scapula-wall.jpg";
   if (slug === "daily-apt") return "/images/apt-floor.jpg";
+  if (slug === AIRPLANE_SLUG) return "/images/hero-studio.jpg";
   if (slug === GOATA_SLUG) return "/images/progress-still.jpg";
   return "/images/runner-studio.jpg";
+}
+
+function routineDoneToday(state: AppState, routine: Routine) {
+  return Boolean(sessionOnDate(state.sessions, routine.id, state.today)?.completed);
+}
+
+function routineSettledToday(state: AppState, routine: Routine) {
+  if (routineDoneToday(state, routine)) return true;
+  if (routine.cadence !== "weekly") return false;
+  return !scapulaRecommendation(state, routine).ready;
+}
+
+function groupDoneToday(state: AppState, routines: Routine[]) {
+  const required = routines.filter((routine) => routine.slug !== AIRPLANE_SLUG);
+  return required.length > 0 && required.every((routine) => routineSettledToday(state, routine));
+}
+
+const PHASE1_ORDER = ["daily-apt", "scapula-neck", AIRPLANE_SLUG];
+
+function orderedPhase1(routines: Routine[]) {
+  return [...routines].sort((a, b) => {
+    const ai = PHASE1_ORDER.indexOf(a.slug);
+    const bi = PHASE1_ORDER.indexOf(b.slug);
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  });
+}
+
+function buildGroups(routines: Routine[]): SessionGroup[] {
+  const phase1 = orderedPhase1(routines.filter((routine) => routine.phase === 1));
+  const phase2 = routines.filter((routine) => routine.phase === 2);
+  const goata = routines.filter(
+    (routine) => routine.phase === 3 || routine.slug === GOATA_SLUG,
+  );
+  const custom = routines.filter(
+    (routine) => routine.phase === 0 && routine.slug !== GOATA_SLUG,
+  );
+  const groups: SessionGroup[] = [];
+  if (phase1.length > 0) {
+    groups.push({
+      id: "phase1",
+      kicker: "Phase 1",
+      label: "Daily",
+      title: "Phase 1 · Daily",
+      routines: phase1,
+    });
+  }
+  if (phase2.length > 0) {
+    groups.push({
+      id: "phase2",
+      kicker: "Phase 2",
+      label: "2–3× / wk",
+      title: "Phase 2 · Strength",
+      routines: phase2,
+    });
+  }
+  if (goata.length > 0) {
+    groups.push({
+      id: "goata",
+      kicker: "GOATA",
+      label: "2–3 min",
+      title: "GOATA Recode",
+      routines: goata,
+    });
+  }
+  if (custom.length > 0) {
+    groups.push({
+      id: "custom",
+      kicker: "Custom",
+      label: "Yours",
+      title: "Custom",
+      routines: custom,
+    });
+  }
+  return groups;
+}
+
+function initialGroupId(state: AppState, groups: SessionGroup[]): GroupId {
+  const open = groups.find((group) => !groupDoneToday(state, group.routines));
+  return open?.id ?? groups[0]?.id ?? "phase1";
+}
+
+function initialRoutineId(state: AppState, routines: Routine[]) {
+  const open = routines.find(
+    (routine) => routine.slug !== AIRPLANE_SLUG && !routineSettledToday(state, routine),
+  );
+  return open?.id ?? routines.find((routine) => routine.slug !== AIRPLANE_SLUG)?.id ?? routines[0]?.id ?? "";
 }
 
 export function TodayView({
@@ -43,14 +148,7 @@ export function TodayView({
   onCheckHomework,
 }: Props) {
   const routines = state.routines.filter((routine) => !routine.archived);
-  const phase1 = routines.filter((routine) => routine.phase === 1);
-  const phase2 = routines.filter((routine) => routine.phase === 2);
-  const goata = routines.filter(
-    (routine) => routine.phase === 3 || routine.slug === GOATA_SLUG,
-  );
-  const custom = routines.filter(
-    (routine) => routine.phase === 0 && routine.slug !== GOATA_SLUG,
-  );
+  const groups = useMemo(() => buildGroups(routines), [routines]);
   const apt = routines.find((routine) => routine.slug === "daily-apt") ?? routines[0];
   const weekly = weeklyCompletion(state, routines);
   const streak = aptStreak(state, apt?.id);
@@ -58,10 +156,31 @@ export function TodayView({
   const checkin = latestCheckin(state.checkins, state.today);
   const homework = state.ptHomework.filter((item) => !item.archived);
   const upcomingVisit = nextPtVisit(state.ptVisits, state.today);
+  const homeworkLeft = homework.filter(
+    (item) => !homeworkDone(state.ptHomeworkChecks, item.id, state.today),
+  ).length;
+
+  const [groupId, setGroupId] = useState<GroupId>(() => initialGroupId(state, groups));
+  const selectedGroup = groups.find((group) => group.id === groupId) ?? groups[0];
+  const [routineId, setRoutineId] = useState(() =>
+    initialRoutineId(state, selectedGroup?.routines ?? []),
+  );
+  const [drillsOpen, setDrillsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const selectedRoutine =
+    selectedGroup?.routines.find((routine) => routine.id === routineId) ??
+    selectedGroup?.routines[0];
+
+  function selectGroup(next: SessionGroup) {
+    setGroupId(next.id);
+    setRoutineId(initialRoutineId(state, next.routines));
+    setDrillsOpen(false);
+  }
 
   return (
-    <div>
-      <section className="hero">
+    <div className="today-screen">
+      <section className="hero today-hero">
         <Image src="/images/hero-studio.jpg" alt="" fill sizes="(max-width: 760px) 100vw, 760px" priority />
         <div className="scrim" />
         <div className="hero-copy">
@@ -69,14 +188,14 @@ export function TodayView({
           <h1 className="display">
             Stay <em>mid-range.</em>
           </h1>
-          <p className="lede" style={{ color: "rgba(245,247,251,0.82)" }}>
-            Soft knees, quiet ribs, pelvis stacked. Stop any drill that tingles, pops, or
-            makes a joint feel loose.
+          <p className="lede today-hero-lede">
+            Soft knees, quiet ribs. Stop any drill that tingles, pops, or feels loose.
           </p>
         </div>
       </section>
 
-      <section className="stat-row">
+      <div className="today-layout">
+      <section className="stat-row today-stats">
         <div className="glass stat">
           <span>Streak</span>
           <strong>{streak}d</strong>
@@ -93,156 +212,163 @@ export function TodayView({
         </div>
       </section>
 
-      <PhaseHeading
-        kicker="Phase 1"
-        title="Foundation & Activation"
-        note="Daily APT and scapula work come first. Stay here for 2–3 weeks before loading Phase 2."
-      />
-      {phase1.map((routine) => (
+      <div className="today-primary">
+      {groups.length > 0 ? (
+        <div
+          className="session-switch"
+          role="tablist"
+          aria-label="Workout sessions"
+          style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}
+        >
+          {groups.map((group) => {
+            const done = groupDoneToday(state, group.routines);
+            const selected = group.id === selectedGroup?.id;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-label={`${group.title}${done ? ", done today" : ""}`}
+                className="session-tab"
+                onClick={() => selectGroup(group)}
+              >
+                <span className="session-tab-kicker">{group.kicker}</span>
+                <span className="session-tab-label">{group.label}</span>
+                {done ? (
+                  <span className="session-check" aria-hidden="true">
+                    ✓
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {selectedGroup && selectedGroup.routines.length > 1 ? (
+        <div className="session-subs" role="tablist" aria-label={`${selectedGroup.kicker} sessions`}>
+          {selectedGroup.routines.map((routine) => {
+            const done = routineDoneToday(state, routine);
+            const selected = routine.id === selectedRoutine?.id;
+            return (
+              <button
+                key={routine.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                className="session-sub"
+                onClick={() => {
+                  setRoutineId(routine.id);
+                  setDrillsOpen(false);
+                }}
+              >
+                {routine.slug === "daily-apt"
+                  ? "APT"
+                  : routine.slug === "scapula-neck"
+                    ? "Scapula"
+                    : routine.slug === AIRPLANE_SLUG
+                      ? "Airplane"
+                      : routine.name}
+                {done ? <span aria-hidden="true"> ✓</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {selectedRoutine ? (
         <RoutineCard
-          key={routine.id}
-          routine={routine}
+          routine={selectedRoutine}
           state={state}
           busy={busy}
+          drillsOpen={drillsOpen}
+          onToggleDrills={() => setDrillsOpen((open) => !open)}
           onStart={onStart}
         />
-      ))}
+      ) : null}
+      </div>
 
-      <PhaseHeading
-        kicker="Phase 2"
-        title="Structural Strength"
-        note="Preview or start anytime. Phase 1 comes first for 2–3 weeks."
-      />
-      {phase2.map((routine) => (
-        <RoutineCard
-          key={routine.id}
-          routine={routine}
-          state={state}
-          busy={busy}
-          onStart={onStart}
-        />
-      ))}
-
-      {goata.length > 0 ? (
-        <>
-          <PhaseHeading
-            kicker="Daily"
-            title="GOATA Recode"
-            note="2–3 minutes of supported groundwork. Keep it easy enough to repeat every day."
-          />
-          <p className="banner" style={{ marginTop: 0 }}>
-            {GOATA_SAFETY}
+      <div className="today-aside-pt">
+      <section className="glass today-pt">
+        <div>
+          <p className="kicker">Clinic</p>
+          <h2 className="display today-pt-title">PT Log</h2>
+          <p className="lede today-pt-note">
+            {upcomingVisit
+              ? `Next visit · ${formatShortDate(upcomingVisit)}`
+              : "Visits and therapist homework"}
+            {homework.length > 0
+              ? ` · ${homeworkLeft === 0 ? "Homework done" : `${homeworkLeft} homework left`}`
+              : ""}
           </p>
-          {goata.map((routine) => (
-            <RoutineCard
-              key={routine.id}
-              routine={routine}
-              state={state}
-              busy={busy}
-              onStart={onStart}
-            />
-          ))}
-        </>
-      ) : null}
+          <p className="today-pt-clearance">{PT_CLEARANCE_NOTE}</p>
+        </div>
+        <button type="button" className="btn-ghost today-pt-open" onClick={onOpenPt}>
+          Open
+        </button>
+      </section>
 
-      {custom.length > 0 ? (
+      {homework.length > 0 && homeworkLeft > 0 ? (
+        <div className="today-homework">
+          {homework.map((item) => {
+            const done = homeworkDone(state.ptHomeworkChecks, item.id, state.today);
+            if (done) return null;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={busy}
+                className="today-homework-item"
+                onClick={() => void onCheckHomework(item.id, true)}
+              >
+                <span>{item.name}</span>
+                <span>Check</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      </div>
+      </div>
+
+      <button
+        type="button"
+        className="today-more-toggle"
+        aria-expanded={moreOpen}
+        onClick={() => setMoreOpen((open) => !open)}
+      >
+        {moreOpen ? "Hide check-in and rest" : "Check-in and rest day"}
+      </button>
+
+      {moreOpen ? (
         <>
-          <PhaseHeading kicker="Custom" title="Your routines" />
-          {custom.map((routine) => (
-            <RoutineCard
-              key={routine.id}
-              routine={routine}
-              state={state}
-              busy={busy}
-              onStart={onStart}
-            />
-          ))}
+          <CheckinCard
+            key={checkin?.id ?? "new"}
+            initial={checkin}
+            busy={busy}
+            onSave={onCheckin}
+          />
+          <section className="glass" style={{ padding: 18, marginTop: 12 }}>
+            <p className="kicker">Recovery</p>
+            <h2 className="display" style={{ margin: "8px 0 0", fontSize: "1.7rem" }}>
+              Rest day
+            </h2>
+            <p className="lede">
+              Recovery counts. Mark today if you are skipping loaded work on purpose.
+            </p>
+            <button
+              type="button"
+              disabled={busy || restToday}
+              onClick={() => void onRest()}
+              className="btn-ghost"
+              style={{ marginTop: 16 }}
+            >
+              {restToday ? "Rest day logged" : "Log today as rest"}
+            </button>
+          </section>
         </>
       ) : null}
-
-      <section className="glass" style={{ padding: 18, marginBottom: 18 }}>
-        <p className="kicker">Clinic</p>
-        <h2 className="display" style={{ margin: "8px 0 0", fontSize: "2rem" }}>
-          PT Log
-        </h2>
-        <p className="lede">
-          {upcomingVisit
-            ? `Next visit · ${formatShortDate(upcomingVisit)}`
-            : "Log visits and keep therapist homework beside today’s training."}
-        </p>
-        {homework.length > 0 ? (
-          <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
-            {homework.map((item) => {
-              const done = homeworkDone(state.ptHomeworkChecks, item.id, state.today);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={busy}
-                  className="set-toggle"
-                  data-done={done ? "true" : "false"}
-                  onClick={() => void onCheckHomework(item.id, !done)}
-                >
-                  <span>{item.name}</span>
-                  <span>{done ? "Done" : "Tap to check"}</span>
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-        <button
-          type="button"
-          className="btn-ghost"
-          style={{ marginTop: 16 }}
-          onClick={onOpenPt}
-        >
-          Open PT Log
-        </button>
-      </section>
-
-      <CheckinCard
-        key={checkin?.id ?? "new"}
-        initial={checkin}
-        busy={busy}
-        onSave={onCheckin}
-      />
-
-      <section className="glass" style={{ padding: 18, marginTop: 18 }}>
-        <p className="kicker">Recovery</p>
-        <h2 className="display" style={{ margin: "8px 0 0", fontSize: "2rem" }}>
-          Rest day
-        </h2>
-        <p className="lede">
-          Recovery counts. Mark today if you are skipping loaded work on purpose.
-        </p>
-        <button
-          type="button"
-          disabled={busy || restToday}
-          onClick={() => void onRest()}
-          className="btn-ghost"
-          style={{ marginTop: 16 }}
-        >
-          {restToday ? "Rest day logged" : "Log today as rest"}
-        </button>
-      </section>
-    </div>
-  );
-}
-
-function PhaseHeading({
-  kicker,
-  title,
-  note,
-}: {
-  kicker: string;
-  title: string;
-  note?: string;
-}) {
-  return (
-    <div className="phase-head">
-      <p className="kicker">{kicker}</p>
-      <h2 className="display">{title}</h2>
-      {note ? <p className="lede">{note}</p> : null}
     </div>
   );
 }
@@ -251,14 +377,19 @@ function RoutineCard({
   routine,
   state,
   busy,
+  drillsOpen,
+  onToggleDrills,
   onStart,
 }: {
   routine: Routine;
   state: AppState;
   busy: boolean;
+  drillsOpen: boolean;
+  onToggleDrills: () => void;
   onStart: (routineId: string, date: string) => Promise<void>;
 }) {
   const session = sessionOnDate(state.sessions, routine.id, state.today);
+  const exercises = routine.exercises.filter((exercise) => !exercise.archived);
   const recommendation =
     routine.slug === "scapula-neck" || routine.phase === 2
       ? scapulaRecommendation(state, routine)
@@ -268,54 +399,51 @@ function RoutineCard({
             label:
               routine.slug === GOATA_SLUG
                 ? "Daily · about 2–3 minutes"
-                : "Daily · about 10 minutes",
+                : routine.slug === AIRPLANE_SLUG
+                  ? "Seat-friendly · about 8 minutes"
+                  : "Daily · about 10 minutes",
             ready: true,
           };
   const doneSets = session?.items.filter((item) => item.completed).length ?? 0;
   const totalSets = session?.items.length ?? 0;
+  const duration =
+    routine.slug === GOATA_SLUG ? "2–3 min" : `${routine.durationMin} min`;
 
   return (
-    <section className="glass routine">
-      <div className="routine-media">
+    <section className="glass routine today-routine">
+      <div className="routine-media today-routine-media">
         <Image src={routineImage(routine.slug)} alt="" fill sizes="(max-width: 760px) 100vw, 760px" />
         <div className="scrim" />
         <div className="media-copy">
           <p className="kicker">
             {routine.slug === GOATA_SLUG
               ? "Daily GOATA"
-              : routine.phase === 2
-                ? "Phase 2"
-                : routine.phase === 1
-                  ? "Phase 1"
-                  : "Custom"}{" "}
-            · {routine.cadence === "daily" ? "Daily" : "2–3× / week"} ·{" "}
-            {routine.slug === GOATA_SLUG ? "2–3" : routine.durationMin} min
+              : routine.slug === AIRPLANE_SLUG
+                ? "Phase 1 · Airplane"
+                : routine.phase === 2
+                  ? "Phase 2"
+                  : routine.phase === 1
+                    ? "Phase 1"
+                    : "Custom"}{" "}
+            · {duration} · {exercises.length} drills
           </p>
-          <h2 className="display" style={{ margin: "8px 0 0", fontSize: "2.15rem", lineHeight: 0.95 }}>
-            {routine.name}
-          </h2>
+          <h2 className="display today-routine-title">{routine.name}</h2>
         </div>
       </div>
       <div className="routine-body">
-        <p className="lede" style={{ marginTop: 0 }}>
-          {routine.description}
-        </p>
-        <p style={{ margin: "12px 0 0", fontWeight: 600 }}>{recommendation.label}</p>
+        <p className="today-cadence">{cadenceTag(routine)}</p>
+        <p className="lede today-routine-summary">{recommendation.label}</p>
+        {routine.phase === 2 ? (
+          <p className="today-phase2-note">Space around Monday runs and tennis.</p>
+        ) : null}
         {session && !session.completed ? (
-          <p className="lede" style={{ marginTop: 6 }}>
+          <p className="lede" style={{ marginTop: 4 }}>
             In progress · {doneSets}/{totalSets} sets checked
           </p>
         ) : null}
-        <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0" }}>
-          {routine.exercises
-            .filter((exercise) => !exercise.archived)
-            .map((exercise) => (
-              <li key={exercise.id} className="exercise-row">
-                <span>{exercise.name}</span>
-                <span>{prescriptionLabel(exercise)}</span>
-              </li>
-            ))}
-        </ul>
+        {routine.slug === GOATA_SLUG ? (
+          <p className="today-phase2-note">Mid-range only. Stop if a hip pops, pinches, or tingles.</p>
+        ) : null}
         <button
           type="button"
           disabled={busy}
@@ -328,6 +456,24 @@ function RoutineCard({
               ? "Continue Workout"
               : "Start Workout"}
         </button>
+        <button
+          type="button"
+          className="today-drills-toggle"
+          aria-expanded={drillsOpen}
+          onClick={onToggleDrills}
+        >
+          {drillsOpen ? "Hide drills" : "Preview drills"}
+        </button>
+        {drillsOpen ? (
+          <ul className="today-drill-list">
+            {exercises.map((exercise) => (
+              <li key={exercise.id} className="exercise-row">
+                <span>{exercise.name}</span>
+                <span>{prescriptionLabel(exercise)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
     </section>
   );
@@ -349,9 +495,9 @@ function CheckinCard({
   const [saved, setSaved] = useState(Boolean(initial));
 
   return (
-    <section className="glass" style={{ padding: 18, marginTop: 18 }}>
+    <section className="glass" style={{ padding: 18, marginTop: 12 }}>
       <p className="kicker">Daily signal</p>
-      <h2 className="display" style={{ margin: "8px 0 0", fontSize: "2rem" }}>
+      <h2 className="display" style={{ margin: "8px 0 0", fontSize: "1.7rem" }}>
         Symptom & posture check-in
       </h2>
       <p className="lede">

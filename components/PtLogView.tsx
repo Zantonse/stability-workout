@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { PT_CLEARANCE_NOTE } from "@/lib/defaults";
 import { formatLongDate, formatShortDate } from "@/lib/dates";
 import { homeworkDone } from "@/lib/stats";
 import type { AppState, PtHomework, PtVisit } from "@/lib/types";
@@ -35,8 +36,11 @@ export function PtLogView({ state, busy, onBack, onSave }: Props) {
           <h1 className="display">PT Log</h1>
         </div>
       </section>
-      <p className="lede" style={{ marginBottom: 16 }}>
+      <p className="lede" style={{ marginBottom: 12 }}>
         Record each visit, then check off the homework your therapist prescribed.
+      </p>
+      <p className="banner" style={{ marginBottom: 16 }}>
+        {PT_CLEARANCE_NOTE}
       </p>
 
       <VisitForm state={state} busy={busy} onSave={onSave} />
