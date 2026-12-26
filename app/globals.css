@@ -3,10 +3,10 @@
 :root {
   --ink: #07090f;
   --slate: #0d1220;
-  --panel: rgba(14, 19, 34, 0.78);
-  --panel-solid: #12182a;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.16);
+  --panel: #141d31;
+  --panel-solid: #111829;
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: rgba(255, 255, 255, 0.18);
   --text: #f5f7fb;
   --muted: #9aa6bd;
   --indigo: #635bff;
@@ -93,7 +93,7 @@ button:active:not(:disabled) {
   padding:
     calc(12px + var(--safe-top))
     max(16px, env(safe-area-inset-right, 0px))
-    calc(112px + var(--safe-bottom))
+    calc(96px + env(safe-area-inset-bottom, 0px))
     max(16px, env(safe-area-inset-left, 0px));
   flex: 1;
 }
@@ -116,8 +116,8 @@ button:active:not(:disabled) {
 
 .kicker {
   margin: 0;
-  font-size: 11px;
-  letter-spacing: 0.22em;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--cyan);
 }
@@ -131,10 +131,9 @@ button:active:not(:disabled) {
 
 .glass {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 24px;
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
 }
 
 .hero,
@@ -216,8 +215,8 @@ button:active:not(:disabled) {
 
 .stat span {
   display: block;
-  font-size: 10px;
-  letter-spacing: 0.16em;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -431,19 +430,28 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .runner-switch {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
   margin-top: 14px;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.runner-switch::-webkit-scrollbar {
+  display: none;
 }
 
 .runner-switch-btn {
+  flex: 0 0 auto;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 9px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -455,11 +463,19 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .drill-diagram {
   margin: 12px 0 0;
-  padding: 8px 8px 4px;
+  padding: 8px 8px 8px;
   border-radius: 16px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #111829;
   overflow: hidden;
+}
+
+.drill-diagram figcaption {
+  margin: 6px 4px 2px;
+  color: #e7edf8;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: center;
 }
 
 .drill-diagram svg {
@@ -536,9 +552,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     max(12px, env(safe-area-inset-right, 0px))
     calc(10px + var(--safe-bottom))
     max(12px, env(safe-area-inset-left, 0px));
-  background: rgba(7, 9, 15, 0.78);
-  backdrop-filter: blur(20px);
-  border-top: 1px solid var(--line);
+  background: rgba(9, 13, 24, 0.96);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .tabbar-inner {
@@ -550,20 +567,36 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .tab {
-  min-height: 52px;
+  min-height: 56px;
   border: 0;
   border-radius: 16px;
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px 5px;
+}
+
+.tab svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .tab[aria-current="page"] {
-  background: rgba(99, 91, 255, 0.18);
+  background: rgba(99, 91, 255, 0.28);
   color: white;
-  box-shadow: inset 0 0 0 1px rgba(124, 116, 255, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(124, 116, 255, 0.5);
 }
 
 .banner {
@@ -624,8 +657,109 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   padding:
     calc(14px + var(--safe-top))
     max(16px, env(safe-area-inset-right, 0px))
-    140px
+    calc(168px + env(safe-area-inset-bottom, 0px))
     max(16px, env(safe-area-inset-left, 0px));
+}
+
+.runner-drill {
+  scroll-margin-top: 16px;
+}
+
+.runner-drill-head h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.runner-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.runner-title-row h2 {
+  min-width: 0;
+}
+
+.cue-pill {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(99, 91, 255, 0.12);
+  color: #d9d6ff;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.note-toggle {
+  margin-top: 12px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cyan);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.runner-note {
+  display: block;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.runner-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  padding:
+    10px
+    max(16px, env(safe-area-inset-right, 0px))
+    calc(10px + env(safe-area-inset-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px));
+  background: rgba(9, 13, 24, 0.96);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.runner-dock-inner {
+  width: min(760px, 100%);
+  margin: 0 auto;
+}
+
+.runner-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.runner-progress {
+  height: 6px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.runner-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7c74ff, #635bff);
+}
+
+.runner-dock-btn {
+  min-height: 56px;
 }
 
 .rest-dock,
@@ -638,6 +772,17 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .today-hero {
   min-height: 118px;
   margin-bottom: 8px;
+}
+
+.today-hero .scrim {
+  background:
+    linear-gradient(180deg, rgba(7, 9, 15, 0.78) 0%, rgba(7, 9, 15, 0.46) 42%, rgba(7, 9, 15, 0.94) 100%),
+    linear-gradient(90deg, rgba(7, 9, 15, 0.62), rgba(7, 9, 15, 0.18) 62%);
+}
+
+.today-hero .kicker {
+  color: #9ff6ec;
+  text-shadow: 0 1px 10px rgba(7, 9, 15, 0.9);
 }
 
 .today-hero .hero-copy {
@@ -680,8 +825,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   margin-bottom: 8px;
   padding: 4px;
   border-radius: 18px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #111829;
 }
 
 .session-tab {
@@ -701,8 +846,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .session-tab-kicker {
-  font-size: 10px;
-  letter-spacing: 0.12em;
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   font-weight: 700;
 }
@@ -729,7 +874,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-radius: 999px;
   background: rgba(62, 224, 208, 0.18);
   color: var(--cyan);
-  font-size: 10px;
+  font-size: 0.6875rem;
   line-height: 16px;
   font-weight: 700;
 }
@@ -742,17 +887,20 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .session-subs {
   display: flex;
   flex-wrap: nowrap;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 10px 0;
 }
 
 .session-sub {
+  flex: 1 1 0;
   min-height: 44px;
-  padding: 0 12px;
+  min-width: 0;
+  padding: 0 8px;
   white-space: nowrap;
-  border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.04);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #111829;
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
@@ -875,8 +1023,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   gap: 10px;
   padding: 0 14px;
   border-radius: 14px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #111829;
   text-align: left;
   font-size: 14px;
   font-weight: 600;
@@ -963,8 +1111,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     top: 0;
     bottom: auto;
     border-top: 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     padding-top: 14px;
+  }
+
+  .runner-dock-inner {
+    width: min(920px, 100%);
   }
 }
 

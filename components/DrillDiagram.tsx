@@ -7,11 +7,35 @@ const DIM = "rgba(245, 247, 251, 0.46)";
 
 type DiagramProps = { name: string };
 
+const CAPTIONS: Record<string, string> = {
+  "90/90 Hamstring Tilt Breathing": "Gently tuck the pelvis and keep the ribs quiet.",
+  "Posterior-Tilt Glute Bridges": "Tuck first, then lift only to a straight line.",
+  "Short-Range Heel Marches": "Lift one heel a couple of inches; low back stays quiet.",
+  "Standing Soft-Knee Check": "Soften locked knees about 5% so the pelvis can settle.",
+  "Gentle Supine Chin Nods": "Make a tiny yes nod; keep the head on the towel.",
+  "Incline Scapula Push-Ups": "Glide the shoulder blades, elbows softly bent.",
+  "Wall Slides with Front Press": "Press lightly, then slide up only through a relaxed range.",
+  "Soft-Knee Romanian Deadlift": "Hinge the hips back with soft knees and a level pelvis.",
+  "Supported Mid-Range Split Squat": "Stay mid-range and keep a light hand on support.",
+  "Pallof Press (Anti-Rotation Core)": "Press straight out without letting the torso twist.",
+  "Controlled Dumbbell or Band Row": "Pull the elbows toward the hips; neck stays long.",
+  "Long-Lever Glute Bridge (or Hamstring Walkout)": "Heels further out; lift only to a straight line.",
+  "Supported GOATA Child Rockers": "Rock the hips back slowly, staying behind the ribs.",
+  "Standing Back-Chain Stance Hold": "Soft knees, weight on the outer foot, slight hinge.",
+  "Seated Pelvic Tilt & Rib-Stack Exhales": "Gently tuck pelvis, keep ribs quiet.",
+  "Seated Heel-Drag Glute Squeezes": "Drag heels lightly back without arching.",
+  "Seated Serratus Tray-Table Reach": "Slide the shoulder blades forward; neck stays relaxed.",
+  "Wall-Press Lateral Hip Isometric": "Press outer knee steadily into wall.",
+};
+
 export function DrillDiagram({ name }: DiagramProps) {
+  const known = Boolean(DIAGRAMS[name]);
   const render = DIAGRAMS[name] ?? NeutralStance;
+  const caption = CAPTIONS[name] ?? "Soft knees, ribs stacked, stay mid-range.";
   return (
-    <figure className="drill-diagram" data-drill={DIAGRAMS[name] ? name : "custom"}>
+    <figure className="drill-diagram" data-drill={known ? name : "custom"}>
       {render()}
+      <figcaption>{caption}</figcaption>
     </figure>
   );
 }
@@ -96,10 +120,10 @@ function Label({ x, y, children }: { x: number; y: number; children: string }) {
     <text
       x={x}
       y={y}
-      fill={MUTED}
-      fontSize="9"
-      fontWeight="650"
-      letterSpacing="1.4"
+      fill="#d7e0f0"
+      fontSize="12.5"
+      fontWeight="700"
+      letterSpacing="1.1"
       stroke="none"
     >
       {children}
@@ -112,19 +136,22 @@ function Arrow({
   y1,
   x2,
   y2,
+  strong,
 }: {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
+  strong?: boolean;
 }) {
   const angle = Math.atan2(y2 - y1, x2 - x1);
-  const size = 5.5;
+  const size = strong ? 8 : 5.5;
   const left = angle + Math.PI * 0.82;
   const right = angle - Math.PI * 0.82;
+  const color = strong ? "#7af6ea" : ACCENT;
   return (
-    <g stroke={ACCENT} fill={ACCENT}>
-      <line x1={x1} y1={y1} x2={x2} y2={y2} strokeWidth={2} />
+    <g stroke={color} fill={color}>
+      <line x1={x1} y1={y1} x2={x2} y2={y2} strokeWidth={strong ? 3.2 : 2} />
       <polygon
         stroke="none"
         points={`${x2},${y2} ${x2 + size * Math.cos(left)},${y2 + size * Math.sin(left)} ${x2 + size * Math.cos(right)},${y2 + size * Math.sin(right)}`}
@@ -873,8 +900,8 @@ function SeatedPelvicTilt() {
       <PanelShift x={172}>
         <AirplaneSeat />
         <SeatedBase ribsStacked />
-        <Arrow x1={108} y1={108} x2={92} y2={114} />
-        <Arrow x1={70} y1={58} x2={70} y2={72} />
+        <Arrow x1={112} y1={104} x2={90} y2={114} strong />
+        <Arrow x1={78} y1={52} x2={78} y2={74} strong />
       </PanelShift>
       <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
     </Frame>
@@ -900,7 +927,7 @@ function SeatedHeelDrag() {
       <PanelShift x={172}>
         <AirplaneSeat />
         <SeatedBase heelDrag ribsStacked />
-        <Arrow x1={112} y1={108} x2={94} y2={114} />
+        <Arrow x1={118} y1={102} x2={92} y2={114} strong />
         <path d="M48 78 C44 84, 46 90, 52 92" stroke={ACCENT} strokeWidth={2} />
       </PanelShift>
       <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />
@@ -931,7 +958,7 @@ function SeatedSerratusReach() {
         <SeatedBase ribsStacked />
         <Bone x1={60} y1={56} x2={92} y2={68} />
         <Bone x1={92} y1={68} x2={128} y2={70} />
-        <Arrow x1={118} y1={58} x2={136} y2={58} />
+        <Arrow x1={112} y1={56} x2={142} y2={56} strong />
         <Bone x1={48} y1={46} x2={66} y2={46} color={ACCENT} width={1.6} dash="3 3" />
       </PanelShift>
       <Bone x1={170} y1={24} x2={170} y2={120} color="rgba(255,255,255,0.08)" width={1} />

@@ -19,6 +19,38 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "settings", label: "Settings" },
 ];
 
+function TabIcon({ id }: { id: Tab }) {
+  if (id === "today") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" />
+      </svg>
+    );
+  }
+  if (id === "history") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="4" y="5" width="16" height="15" rx="2.5" />
+        <path d="M8 3.5v3M16 3.5v3M4 10h16" />
+      </svg>
+    );
+  }
+  if (id === "progress") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 19V11M12 19V6M19 19v-5" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3.5v2.2M12 18.3V20.5M4.8 7.2l1.9 1.1M17.3 15.7l1.9 1.1M4.8 16.8l1.9-1.1M17.3 8.3l1.9-1.1" />
+    </svg>
+  );
+}
+
 export function TrackerApp() {
   const [tab, setTab] = useState<Tab>("today");
   const [state, setState] = useState<AppState | null>(null);
@@ -160,7 +192,8 @@ export function TrackerApp() {
                 setTab(item.id);
               }}
             >
-              {item.label}
+              <TabIcon id={item.id} />
+              <span>{item.label}</span>
             </button>
           ))}
         </div>
